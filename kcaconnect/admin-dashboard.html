@@ -578,7 +578,7 @@
         const token = sessionStorage.getItem("kca_token");
         fetch("../php/logout.php", {
           method: "POST",
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
         }).then(() => {
           sessionStorage.clear();
           localStorage.removeItem("kca_user");
@@ -595,7 +595,7 @@
       function loadOperationalPulse() {
         fetch("../php/leave.php?action=get_today_roster", {
           headers: getAuthHeaders(),
-          cache: "no-store"
+          cache: "no-store",
         })
           .then((res) => res.json())
           .then((data) => {
@@ -695,10 +695,13 @@
       // 2. Staff On-Site, Pending Overtime, and Inquiries
       function loadSecondaryMetrics() {
         // Staff Dispatch Active Off-site
-        fetch("../php/attendance.php?action=admin_get_dispatch&staff_id=ADMIN", {
-          headers: getAuthHeaders(),
-          cache: "no-store"
-        })
+        fetch(
+          "../php/attendance.php?action=admin_get_dispatch&staff_id=ADMIN",
+          {
+            headers: getAuthHeaders(),
+            cache: "no-store",
+          },
+        )
           .then((res) => res.json())
           .then((data) => {
             if (data.success && data.staff) {
@@ -714,7 +717,7 @@
         // Pending Overtime Claims
         fetch("../php/attendance.php?action=admin_get_ot&staff_id=ADMIN", {
           headers: getAuthHeaders(),
-          cache: "no-store"
+          cache: "no-store",
         })
           .then((res) => res.json())
           .then((data) => {
@@ -731,7 +734,7 @@
         // Recent Website Inquiries
         fetch("../php/inquiries.php?action=get_inquiries", {
           headers: getAuthHeaders(),
-          cache: "no-store"
+          cache: "no-store",
         })
           .then((res) => res.json())
           .then((data) => {
@@ -787,5 +790,7 @@
           .catch(() => {});
       }
     </script>
+
+    <script src="notifications.js"></script>
   </body>
 </html>

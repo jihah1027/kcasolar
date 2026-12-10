@@ -313,207 +313,404 @@
 
       <!-- Solid Card Container -->
       <div class="log-clean-card">
-        <!-- Filters & Search Toolbar -->
-        <div class="row g-3 align-items-center mb-4">
-          <!-- Date Filter Dropdown -->
-          <div class="col-12 col-md-auto">
-            <label class="form-label small fw-bold text-primary mb-1"
-              >Date</label
-            >
-            <div class="dropdown">
+        <!-- View Switcher Tabs: Daily Logs vs Monthly Summary -->
+        <div
+          class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-4"
+        >
+          <ul class="nav nav-pills gap-2" role="tablist">
+            <li class="nav-item">
               <button
-                class="btn btn-sm btn-white border rounded-2 px-3 dropdown-toggle fw-semibold text-secondary d-flex align-items-center gap-2"
                 type="button"
-                id="dateFilterDropdown"
-                data-bs-toggle="dropdown"
-                aria-expanded="false"
+                id="tabBtnDaily"
+                class="nav-link active fw-bold small px-3 py-2 rounded-pill"
+                onclick="switchAttendanceView('daily')"
               >
-                <span id="selectedDateLabel">All Recorded Dates</span>
+                <i class="bi bi-list-ul me-1"></i> Daily Logs
               </button>
-              <ul
-                class="dropdown-menu shadow-sm border rounded-3 p-2"
-                aria-labelledby="dateFilterDropdown"
-                style="min-width: 240px"
+            </li>
+            <li class="nav-item">
+              <button
+                type="button"
+                id="tabBtnMonthly"
+                class="nav-link fw-bold small px-3 py-2 rounded-pill text-secondary bg-light border"
+                onclick="switchAttendanceView('monthly')"
               >
-                <li>
-                  <a
-                    class="dropdown-item py-2 fw-semibold"
-                    href="javascript:void(0)"
-                    onclick="setDatePreset('all', 'All Recorded Dates')"
-                  >
-                    All Recorded Dates
-                  </a>
-                </li>
-                <li>
-                  <a
-                    class="dropdown-item py-2 fw-semibold"
-                    href="javascript:void(0)"
-                    onclick="setDatePreset('today', 'Today')"
-                  >
-                    Today
-                  </a>
-                </li>
-                <li>
-                  <a
-                    class="dropdown-item py-2 fw-semibold"
-                    href="javascript:void(0)"
-                    onclick="setDatePreset('yesterday', 'Yesterday')"
-                  >
-                    Yesterday
-                  </a>
-                </li>
-                <li>
-                  <a
-                    class="dropdown-item py-2 fw-semibold"
-                    href="javascript:void(0)"
-                    onclick="setDatePreset('week', 'This Week (Past 7 Days)')"
-                  >
-                    This Week (Past 7 Days)
-                  </a>
-                </li>
-                <li><hr class="dropdown-divider my-1" /></li>
-                <li class="px-2 py-1">
-                  <label
-                    class="form-label text-muted small mb-1"
-                    style="font-size: 0.75rem; font-weight: 600"
-                  >
-                    Pick Specific Date:
-                  </label>
-                  <input
-                    type="date"
-                    id="calendarDatePick"
-                    class="form-control form-control-sm border shadow-none"
-                    onchange="handleSpecificDate(this.value)"
-                  />
-                </li>
-              </ul>
+                <i class="bi bi-calendar3 me-1"></i> Monthly Summary (Per
+                Person)
+              </button>
+            </li>
+          </ul>
+
+          <div
+            class="small text-muted d-none d-lg-flex align-items-center gap-2"
+          >
+            <span class="badge bg-success-subtle text-success border"
+              >≤ 08:00 On Time</span
+            >
+            <span class="badge bg-info-subtle text-info-emphasis border"
+              >08:01–08:15 Acceptable</span
+            >
+            <span class="badge bg-danger-subtle text-danger border"
+              >> 08:15 Late</span
+            >
+          </div>
+        </div>
+
+        <!-- ==================== VIEW 1: DAILY LOGS ==================== -->
+        <div id="dailyLogsView">
+          <!-- Specific Person Monthly Scorecard Banner (Shown when drilling down from Monthly Summary) -->
+          <div
+            id="personScorecardBanner"
+            class="alert alert-light border border-primary-subtle rounded-3 p-3 mb-4 d-none"
+          >
+            <div
+              class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"
+            >
+              <div>
+                <span class="badge bg-primary-subtle text-primary border me-2"
+                  >Individual Monthly Report</span
+                >
+                <strong id="scorecardPersonTitle" class="text-dark fs-6"
+                  >Staff Name</strong
+                >
+                <span id="scorecardMonthLabel" class="text-muted small ms-1"
+                  >(Month)</span
+                >
+              </div>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold"
+                onclick="exitPersonDrilldown()"
+              >
+                <i class="bi bi-arrow-left me-1"></i> Back to Monthly Summary
+              </button>
+            </div>
+            <div
+              class="row g-2 text-center mt-1"
+              id="scorecardMetricsRow"
+            ></div>
+          </div>
+
+          <!-- Filters & Search Toolbar -->
+          <div class="row g-3 align-items-center mb-4">
+            <!-- Date Filter Dropdown -->
+            <div class="col-12 col-md-auto">
+              <label class="form-label small fw-bold text-primary mb-1"
+                >Date</label
+              >
+              <div class="dropdown">
+                <button
+                  class="btn btn-sm btn-white border rounded-2 px-3 dropdown-toggle fw-semibold text-secondary d-flex align-items-center gap-2"
+                  type="button"
+                  id="dateFilterDropdown"
+                  data-bs-toggle="dropdown"
+                  aria-expanded="false"
+                >
+                  <span id="selectedDateLabel">All Recorded Dates</span>
+                </button>
+                <ul
+                  class="dropdown-menu shadow-sm border rounded-3 p-2"
+                  aria-labelledby="dateFilterDropdown"
+                  style="min-width: 250px"
+                >
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold"
+                      href="javascript:void(0)"
+                      onclick="setDatePreset('all', 'All Recorded Dates')"
+                    >
+                      All Recorded Dates
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold"
+                      href="javascript:void(0)"
+                      onclick="setDatePreset('today', 'Today')"
+                    >
+                      Today
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold"
+                      href="javascript:void(0)"
+                      onclick="setDatePreset('yesterday', 'Yesterday')"
+                    >
+                      Yesterday
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold"
+                      href="javascript:void(0)"
+                      onclick="setDatePreset('week', 'This Week (Past 7 Days)')"
+                    >
+                      This Week (Past 7 Days)
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold text-primary"
+                      href="javascript:void(0)"
+                      onclick="setDatePreset('this_month', 'This Month')"
+                    >
+                      This Month
+                    </a>
+                  </li>
+                  <li><hr class="dropdown-divider my-1" /></li>
+                  <li class="px-2 py-1">
+                    <label
+                      class="form-label text-muted small mb-1"
+                      style="font-size: 0.75rem; font-weight: 600"
+                    >
+                      Pick Specific Month:
+                    </label>
+                    <input
+                      type="month"
+                      id="calendarMonthPick"
+                      class="form-control form-control-sm border shadow-none mb-2"
+                      onchange="handleSpecificMonth(this.value)"
+                    />
+                    <label
+                      class="form-label text-muted small mb-1"
+                      style="font-size: 0.75rem; font-weight: 600"
+                    >
+                      Pick Specific Date:
+                    </label>
+                    <input
+                      type="date"
+                      id="calendarDatePick"
+                      class="form-control form-control-sm border shadow-none"
+                      onchange="handleSpecificDate(this.value)"
+                    />
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Status Filter Dropdown -->
+            <div class="col-12 col-md-auto">
+              <label class="form-label small fw-bold text-primary mb-1"
+                >Status</label
+              >
+              <div class="dropdown">
+                <button
+                  class="btn btn-sm btn-white border rounded-2 px-3 dropdown-toggle fw-semibold text-secondary d-flex align-items-center gap-2"
+                  type="button"
+                  id="statusFilterDropdown"
+                  data-bs-toggle="dropdown"
+                  aria-expanded="false"
+                >
+                  <span id="selectedStatusLabel">All Status</span>
+                </button>
+                <ul
+                  class="dropdown-menu shadow-sm border rounded-3 p-2"
+                  aria-labelledby="statusFilterDropdown"
+                  style="min-width: 240px"
+                >
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold"
+                      href="javascript:void(0)"
+                      onclick="setStatusFilter('all', 'All Status')"
+                    >
+                      All Status
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold text-primary"
+                      href="javascript:void(0)"
+                      onclick="setStatusFilter('active', 'On Duty (Today)')"
+                    >
+                      On Duty (Today)
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold text-danger"
+                      href="javascript:void(0)"
+                      onclick="
+                        setStatusFilter('missed_out', 'Missed Clock-Out')
+                      "
+                    >
+                      Missed Clock-Out
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold text-danger"
+                      href="javascript:void(0)"
+                      onclick="
+                        setStatusFilter('late', 'Late Arrivals (> 08:15)')
+                      "
+                    >
+                      Late Arrivals (> 08:15)
+                    </a>
+                  </li>
+                  <li><hr class="dropdown-divider my-1" /></li>
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold text-success"
+                      href="javascript:void(0)"
+                      onclick="
+                        setStatusFilter(
+                          'completed_office',
+                          'Completed (Main Office)',
+                        )
+                      "
+                    >
+                      Completed (Main Office)
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      class="dropdown-item py-2 fw-semibold text-success"
+                      href="javascript:void(0)"
+                      onclick="
+                        setStatusFilter('completed_site', 'Completed (Site)')
+                      "
+                    >
+                      Completed (Site)
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Search Input Box -->
+            <div class="col-12 col-md ms-md-auto" style="max-width: 320px">
+              <label
+                class="form-label small fw-bold text-transparent mb-1 d-none d-md-block"
+                >Search</label
+              >
+              <div class="position-relative">
+                <input
+                  type="text"
+                  id="logSearchInput"
+                  onkeyup="handleFilterSearch()"
+                  class="form-control form-control-sm border rounded-2 ps-4"
+                  placeholder="Search staff name, ID, or location..."
+                />
+                <i
+                  class="bi bi-search position-absolute start-0 top-50 translate-middle-y ps-2 text-muted small"
+                ></i>
+              </div>
             </div>
           </div>
 
-          <!-- Status Filter Dropdown -->
-          <div class="col-12 col-md-auto">
-            <label class="form-label small fw-bold text-primary mb-1"
-              >Status</label
-            >
-            <div class="dropdown">
-              <button
-                class="btn btn-sm btn-white border rounded-2 px-3 dropdown-toggle fw-semibold text-secondary d-flex align-items-center gap-2"
-                type="button"
-                id="statusFilterDropdown"
-                data-bs-toggle="dropdown"
-                aria-expanded="false"
-              >
-                <span id="selectedStatusLabel">All Status</span>
-              </button>
-              <ul
-                class="dropdown-menu shadow-sm border rounded-3 p-2"
-                aria-labelledby="statusFilterDropdown"
-                style="min-width: 230px"
-              >
-                <li>
-                  <a
-                    class="dropdown-item py-2 fw-semibold"
-                    href="javascript:void(0)"
-                    onclick="setStatusFilter('all', 'All Status')"
-                  >
-                    All Status
-                  </a>
-                </li>
-                <li>
-                  <a
-                    class="dropdown-item py-2 fw-semibold text-primary"
-                    href="javascript:void(0)"
-                    onclick="
-                      setStatusFilter('active', 'On Duty (Active Shifts)')
-                    "
-                  >
-                    On Duty (Active Shifts)
-                  </a>
-                </li>
-                <li>
-                  <a
-                    class="dropdown-item py-2 fw-semibold text-success"
-                    href="javascript:void(0)"
-                    onclick="
-                      setStatusFilter(
-                        'completed_office',
-                        'Completed (Main Office)',
-                      )
-                    "
-                  >
-                    Completed (Main Office)
-                  </a>
-                </li>
-                <li>
-                  <a
-                    class="dropdown-item py-2 fw-semibold text-success"
-                    href="javascript:void(0)"
-                    onclick="
-                      setStatusFilter('completed_site', 'Completed (Site)')
-                    "
-                  >
-                    Completed (Site)
-                  </a>
-                </li>
-              </ul>
-            </div>
+          <!-- DESKTOP VIEW: Attendance Table -->
+          <div class="table-responsive d-none d-md-block">
+            <table class="table align-middle text-start mb-0 table-animated">
+              <thead class="dispatch-table-head text-center">
+                <tr>
+                  <th class="text-start ps-4" style="width: 220px">
+                    Staff Details
+                  </th>
+                  <th>Date</th>
+                  <th>Clock In</th>
+                  <th>Clock Out</th>
+                  <th>Work Hours</th>
+                  <th>Status</th>
+                  <th class="text-center" style="width: 110px">Action</th>
+                </tr>
+              </thead>
+              <tbody class="dispatch-table-body" id="attendanceTableBody">
+                <tr>
+                  <td colspan="7" class="text-center py-4 text-muted small">
+                    <div
+                      class="spinner-border spinner-border-sm me-2 text-primary"
+                    ></div>
+                    Loading attendance records...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
 
-          <!-- Search Input Box -->
-          <div class="col-12 col-md ms-md-auto" style="max-width: 320px">
-            <label
-              class="form-label small fw-bold text-transparent mb-1 d-none d-md-block"
-              >Search</label
-            >
-            <div class="position-relative">
+          <!-- MOBILE VIEW: Stacked Cards -->
+          <div class="d-block d-md-none" id="attendanceMobileContainer">
+            <div class="text-center py-4 text-muted small">
+              Loading records...
+            </div>
+          </div>
+        </div>
+
+        <!-- MONTHLY SUMMARY -->
+        <div id="monthlySummaryView" class="d-none">
+          <div class="row g-3 align-items-end mb-4">
+            <div class="col-12 col-md-auto">
+              <label class="form-label small fw-bold text-primary mb-1"
+                >Select Month</label
+              >
               <input
-                type="text"
-                id="logSearchInput"
-                onkeyup="handleFilterSearch()"
-                class="form-control form-control-sm border rounded-2 ps-4"
-                placeholder="Search staff name, ID, or location..."
+                type="month"
+                id="monthlySummaryMonthPick"
+                class="form-control form-control-sm border rounded-2 fw-semibold"
+                style="min-width: 185px"
+                onchange="renderMonthlySummary()"
               />
-              <i
-                class="bi bi-search position-absolute start-0 top-50 translate-middle-y ps-2 text-muted small"
-              ></i>
+            </div>
+
+            <div class="col-12 col-md-auto">
+              <div class="form-check pt-1">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="hideZeroDaysCheck"
+                  onchange="renderMonthlySummary()"
+                />
+                <label
+                  class="form-check-label small fw-semibold text-secondary"
+                  for="hideZeroDaysCheck"
+                >
+                  Hide staff with 0 clock-ins
+                </label>
+              </div>
+            </div>
+
+            <div class="col-12 col-md ms-md-auto" style="max-width: 320px">
+              <div class="position-relative">
+                <input
+                  type="text"
+                  id="monthlySearchInput"
+                  onkeyup="renderMonthlySummary()"
+                  class="form-control form-control-sm border rounded-2 ps-4"
+                  placeholder="Search staff name, ID, or department..."
+                />
+                <i
+                  class="bi bi-search position-absolute start-0 top-50 translate-middle-y ps-2 text-muted small"
+                ></i>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- DESKTOP VIEW: Attendance Table -->
-        <div class="table-responsive d-none d-md-block">
-          <table class="table align-middle text-start mb-0 table-animated">
-            <thead class="dispatch-table-head text-center">
-              <tr>
-                <th class="text-start ps-4" style="width: 220px">
-                  Staff Details
-                </th>
-                <th>Date</th>
-                <th>Clock In</th>
-                <th>Clock Out</th>
-                <th>Work Hours</th>
-                <th>Status</th>
-                <th class="text-center" style="width: 100px">Action</th>
-              </tr>
-            </thead>
-            <tbody class="dispatch-table-body" id="attendanceTableBody">
-              <tr>
-                <td colspan="7" class="text-center py-4 text-muted small">
-                  <div
-                    class="spinner-border spinner-border-sm me-2 text-primary"
-                  ></div>
-                  Loading attendance records...
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- MOBILE VIEW: Stacked Cards -->
-        <div class="d-block d-md-none" id="attendanceMobileContainer">
-          <div class="text-center py-4 text-muted small">
-            Loading records...
+          <!-- Monthly Summary Table -->
+          <div class="table-responsive d-none d-md-block">
+            <table class="table align-middle text-start mb-0 table-animated">
+              <thead class="dispatch-table-head text-center">
+                <tr>
+                  <th class="text-start ps-4">Staff Details</th>
+                  <th>Clock-Ins</th>
+                  <th>Punctuality Breakdown</th>
+                  <th>Missed Out</th>
+                  <th>Total Hours</th>
+                  <th class="text-center" style="width: 120px">Action</th>
+                </tr>
+              </thead>
+              <tbody
+                class="dispatch-table-body"
+                id="monthlySummaryTableBody"
+              ></tbody>
+            </table>
           </div>
+
+          <!-- Monthly Summary Mobile Cards -->
+          <div
+            class="d-block d-md-none"
+            id="monthlySummaryMobileContainer"
+          ></div>
         </div>
 
         <!-- Red Circle Button (Opens Modal with All Logs) -->
@@ -672,6 +869,61 @@
                 >
                   <i class="bi bi-geo-alt-fill me-1"></i> VIEW ON GOOGLE MAPS
                 </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Fix Missed Clock-Out Box (Shown automatically when clock-out is missing) -->
+          <div
+            id="fixClockOutSection"
+            class="mt-3 p-3 rounded-3 border border-warning bg-warning-subtle bg-opacity-25 d-none"
+          >
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <strong class="text-dark small">
+                <i
+                  class="bi bi-wrench-adjustable-circle-fill text-warning-emphasis me-1"
+                ></i>
+                Fix Missed Clock-Out Time (Admin)
+              </strong>
+              <span class="badge bg-danger-subtle text-danger border"
+                >No Clock-Out Recorded</span
+              >
+            </div>
+            <p class="small text-muted mb-2">
+              Enter the staff's actual departure time to complete this shift and
+              recalculate work hours.
+            </p>
+            <input type="hidden" id="fixClockOutRecordId" value="" />
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-sm-4">
+                <label class="form-label small fw-bold mb-1"
+                  >Clock-Out Time</label
+                >
+                <input
+                  type="time"
+                  id="fixClockOutTimeInput"
+                  class="form-control form-control-sm"
+                  value="17:00"
+                />
+              </div>
+              <div class="col-12 col-sm-5">
+                <label class="form-label small fw-bold mb-1">Location</label>
+                <input
+                  type="text"
+                  id="fixClockOutLocInput"
+                  class="form-control form-control-sm"
+                  placeholder="Main Office"
+                />
+              </div>
+              <div class="col-12 col-sm-3">
+                <button
+                  type="button"
+                  id="btnSaveFixClockOut"
+                  onclick="submitFixClockOut()"
+                  class="btn btn-sm btn-primary fw-bold w-100"
+                >
+                  <i class="bi bi-check2-circle me-1"></i> Save
+                </button>
               </div>
             </div>
           </div>
@@ -1003,9 +1255,88 @@
     <!-- Client-Side Engine -->
     <script>
       let attendanceRecords = [];
+      let allStaffDirectory = [];
       let activeDateFilter = "all";
       let activeStatusFilter = "all";
       let specificDatePicked = "";
+      let specificMonthPicked = "";
+      let activeViewMode = "daily"; // 'daily' or 'monthly'
+      let drilldownStaffId = "";
+      let drilldownMonth = "";
+
+      // Local YYYY-MM-DD helper (avoids UTC timezone shift in Malaysia UTC+8)
+      function getLocalDateStr(dateObj = new Date()) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+        const d = String(dateObj.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      function getCurrentMonthStr() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      }
+
+      function formatMonthLabel(ymStr) {
+        if (!ymStr || !ymStr.includes("-")) return ymStr || "";
+        const [y, m] = ymStr.split("-");
+        const d = new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1);
+        return d.toLocaleDateString("en-US", {
+          month: "long",
+          year: "numeric",
+        });
+      }
+
+      // Punctuality rule: <= 08:00 On Time | 08:01-08:15 Acceptable | > 08:15 Late
+      function getPunctualityInfo(clockInTime) {
+        if (!clockInTime || !clockInTime.includes(":")) {
+          return {
+            code: "unknown",
+            label: "--",
+            badgeClass: "bg-light text-muted border",
+          };
+        }
+        const parts = clockInTime.split(":");
+        const mins = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+        if (mins <= 480) {
+          return {
+            code: "on_time",
+            label: "On Time",
+            badgeClass:
+              "bg-success-subtle text-success border border-success-subtle",
+          };
+        }
+        if (mins <= 495) {
+          return {
+            code: "acceptable",
+            label: "Acceptable",
+            badgeClass:
+              "bg-info-subtle text-info-emphasis border border-info-subtle",
+          };
+        }
+        const lateMins = mins - 480;
+        const hrs = Math.floor(lateMins / 60);
+        const remMins = lateMins % 60;
+        const lateStr = hrs > 0 ? `${hrs}h ${remMins}m` : `${remMins}m`;
+        return {
+          code: "late",
+          label: `Late (+${lateStr})`,
+          badgeClass:
+            "bg-danger-subtle text-danger border border-danger-subtle",
+        };
+      }
+
+      function hasClockOut(row) {
+        return row.clock_out_time !== null && row.clock_out_time !== "";
+      }
+
+      function isMissedClockOut(row) {
+        return (
+          !hasClockOut(row) &&
+          row.work_date &&
+          row.work_date < getLocalDateStr()
+        );
+      }
 
       // 1. Session check & initial load
       window.addEventListener("DOMContentLoaded", () => {
@@ -1021,7 +1352,6 @@
           return;
         }
 
-        // Display active admin name
         const adminNameEl = document.getElementById("adminDisplayName");
         if (adminNameEl) {
           const badgeLabel =
@@ -1029,11 +1359,13 @@
           adminNameEl.innerText = `${user.name} (${badgeLabel})`;
         }
 
-        // Default export month input to current month
-        const now = new Date();
-        const curMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-        const monthInput = document.getElementById("selectMonthPayroll");
-        if (monthInput) monthInput.value = curMonthStr;
+        const curMonthStr = getCurrentMonthStr();
+        const exportMonthInput = document.getElementById("selectMonthPayroll");
+        if (exportMonthInput) exportMonthInput.value = curMonthStr;
+        const summaryMonthInput = document.getElementById(
+          "monthlySummaryMonthPick",
+        );
+        if (summaryMonthInput) summaryMonthInput.value = curMonthStr;
 
         loadAttendanceData();
       });
@@ -1046,7 +1378,7 @@
         });
       }
 
-      // 2. Fetch live attendance from database
+      // 2. Fetch live attendance & active staff list from database
       function loadAttendanceData() {
         const desktopTbody = document.getElementById("attendanceTableBody");
         desktopTbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted small"><div class="spinner-border spinner-border-sm me-2 text-primary"></div> Loading attendance records...</td></tr>`;
@@ -1063,10 +1395,18 @@
           .then((data) => {
             if (data.success && data.records) {
               attendanceRecords = data.records;
+              allStaffDirectory = data.staff_list || [];
             } else {
               attendanceRecords = [];
+              allStaffDirectory = [];
             }
             renderTable();
+            if (activeViewMode === "monthly") {
+              renderMonthlySummary();
+            }
+            if (drilldownStaffId && drilldownMonth) {
+              updatePersonScorecard(drilldownStaffId, drilldownMonth);
+            }
           })
           .catch((err) => {
             console.error("Database query failed:", err);
@@ -1074,14 +1414,39 @@
           });
       }
 
-      // Format date helper (YYYY-MM-DD to DD/MM/YYYY)
       function formatDate(isoDate) {
         if (!isoDate) return "-";
         const [y, m, d] = isoDate.split("-");
         return `${d}/${m}/${y}`;
       }
 
-      // 3. Render desktop table & mobile cards
+      function switchAttendanceView(mode) {
+        activeViewMode = mode;
+        const dailyView = document.getElementById("dailyLogsView");
+        const monthlyView = document.getElementById("monthlySummaryView");
+        const btnDaily = document.getElementById("tabBtnDaily");
+        const btnMonthly = document.getElementById("tabBtnMonthly");
+
+        if (mode === "monthly") {
+          dailyView.classList.add("d-none");
+          monthlyView.classList.remove("d-none");
+          btnMonthly.className =
+            "nav-link active fw-bold small px-3 py-2 rounded-pill";
+          btnDaily.className =
+            "nav-link fw-bold small px-3 py-2 rounded-pill text-secondary bg-light border";
+          renderMonthlySummary();
+        } else {
+          monthlyView.classList.add("d-none");
+          dailyView.classList.remove("d-none");
+          btnDaily.className =
+            "nav-link active fw-bold small px-3 py-2 rounded-pill";
+          btnMonthly.className =
+            "nav-link fw-bold small px-3 py-2 rounded-pill text-secondary bg-light border";
+          renderTable();
+        }
+      }
+
+      // 3. Render Daily Logs desktop table & mobile cards
       function renderTable() {
         const desktopTbody = document.getElementById("attendanceTableBody");
         const mobileContainer = document.getElementById(
@@ -1095,13 +1460,16 @@
         desktopTbody.innerHTML = "";
         mobileContainer.innerHTML = "";
 
-        const todayStr = new Date().toISOString().split("T")[0];
+        const todayStr = getLocalDateStr();
         const yesterdayObj = new Date();
         yesterdayObj.setDate(yesterdayObj.getDate() - 1);
-        const yesterdayStr = yesterdayObj.toISOString().split("T")[0];
+        const yesterdayStr = getLocalDateStr(yesterdayObj);
+        const curMonthStr = getCurrentMonthStr();
 
         const filtered = attendanceRecords.filter((row) => {
-          // Date filter
+          if (drilldownStaffId && row.staff_id !== drilldownStaffId)
+            return false;
+
           if (activeDateFilter === "today" && row.work_date !== todayStr)
             return false;
           if (
@@ -1114,28 +1482,42 @@
             row.work_date !== specificDatePicked
           )
             return false;
+          if (
+            activeDateFilter === "this_month" &&
+            (!row.work_date || !row.work_date.startsWith(curMonthStr))
+          )
+            return false;
+          if (
+            activeDateFilter === "specific_month" &&
+            (!row.work_date || !row.work_date.startsWith(specificMonthPicked))
+          )
+            return false;
           if (activeDateFilter === "week") {
-            const logTime = new Date(row.work_date).getTime();
+            const logTime = new Date(row.work_date + "T00:00:00").getTime();
             const sevenDaysAgo = new Date().getTime() - 7 * 24 * 60 * 60 * 1000;
             if (logTime < sevenDaysAgo) return false;
           }
 
-          // Status filter
-          const isClockedOut =
-            row.clock_out_time !== null && row.clock_out_time !== "";
-          if (activeStatusFilter === "active" && isClockedOut) return false;
+          const clockedOut = hasClockOut(row);
+          const missedOut = isMissedClockOut(row);
+          const punct = getPunctualityInfo(row.clock_in_time);
+
+          if (activeStatusFilter === "active" && (clockedOut || missedOut))
+            return false;
+          if (activeStatusFilter === "missed_out" && !missedOut) return false;
+          if (activeStatusFilter === "late" && punct.code !== "late")
+            return false;
           if (
             activeStatusFilter === "completed_office" &&
-            (!isClockedOut || row.punch_status !== "Office")
+            (!clockedOut || row.punch_status !== "Office")
           )
             return false;
           if (
             activeStatusFilter === "completed_site" &&
-            (!isClockedOut || row.punch_status !== "Site")
+            (!clockedOut || row.punch_status !== "Site")
           )
             return false;
 
-          // Search filter
           if (searchQuery) {
             const matchText =
               `${row.staff_id} ${row.staff_name || ""} ${row.clock_in_location || ""} ${row.clock_out_location || ""}`.toLowerCase();
@@ -1151,37 +1533,46 @@
         }
 
         filtered.forEach((row) => {
-          const isClockedOut =
-            row.clock_out_time !== null && row.clock_out_time !== "";
+          const clockedOut = hasClockOut(row);
+          const missedOut = isMissedClockOut(row);
+          const punct = getPunctualityInfo(row.clock_in_time);
           const clockIn = row.clock_in_time
             ? row.clock_in_time.substring(0, 5)
             : "--:--";
-          const clockOut = isClockedOut
+          const clockOut = clockedOut
             ? row.clock_out_time.substring(0, 5)
             : "--:--";
-          const inLoc = row.clock_in_location || "Office";
-          const outLoc = isClockedOut
+          const inLoc = row.clock_in_location || "Main Office";
+          const outLoc = clockedOut
             ? row.clock_out_location || inLoc
-            : "(On Duty)";
+            : missedOut
+              ? "<span class='text-danger fw-semibold'>(Not Clocked Out)</span>"
+              : "(On Duty)";
 
           let badgeText = "On Duty";
           let badgeClass = "bg-primary-subtle text-primary border";
 
-          if (isClockedOut) {
+          if (clockedOut) {
             badgeText =
               row.punch_status === "Site"
                 ? `Completed (Site: ${inLoc})`
                 : "Completed (Main Office)";
             badgeClass = "bg-success text-white";
+          } else if (missedOut) {
+            badgeText = "Missed Clock-Out";
+            badgeClass =
+              "bg-danger-subtle text-danger border border-danger-subtle";
           }
 
           const otHoursNum = parseFloat(row.ot_hours || 0);
+          const baseHoursHtml = missedOut
+            ? `<div class="text-danger fw-bold">Incomplete</div>`
+            : `<div>${row.work_hours || "0.00"} hrs</div>`;
           const workHoursDisplay =
             otHoursNum > 0
-              ? `<div>${row.work_hours || "0.00"} hrs</div><div class="small text-muted">(OT: ${otHoursNum.toFixed(1)} hrs)</div>`
-              : `<div>${row.work_hours || "0.00"} hrs</div>`;
+              ? `${baseHoursHtml}<div class="small text-muted">(OT: ${otHoursNum.toFixed(1)} hrs)</div>`
+              : baseHoursHtml;
 
-          // Desktop table row (7 columns matching the header)
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td class="text-start ps-4">
@@ -1191,6 +1582,7 @@
             <td><div class="small fw-bold text-dark">${formatDate(row.work_date)}</div></td>
             <td>
               <div class="fw-semibold text-dark small">${clockIn}</div>
+              <div class="mt-1"><span class="badge ${punct.badgeClass}" style="font-size: 0.7rem;">${punct.label}</span></div>
               <div class="small text-muted">${inLoc}</div>
             </td>
             <td>
@@ -1199,13 +1591,13 @@
             </td>
             <td class="small fw-bold text-dark text-center">${workHoursDisplay}</td>
             <td class="text-center">
-              <span class="badge ${badgeClass} px-3 py-2 rounded-pill fw-bold" style="font-size: 0.8rem;">
+              <span class="badge ${badgeClass} px-3 py-2 rounded-pill fw-bold" style="font-size: 0.78rem;">
                 ${badgeText}
               </span>
             </td>
             <td class="text-center text-nowrap">
-              <button type="button" onclick="openGpsModal(${row.id})" class="btn btn-more-action me-1">
-                More
+              <button type="button" onclick="openGpsModal(${row.id})" class="btn btn-more-action me-1" title="${missedOut ? "Fix Clock-Out / View GPS" : "View Details"}">
+                ${missedOut ? "Fix / More" : "More"}
               </button>
               <button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-sm btn-outline-danger py-1 px-2 rounded-2" title="Delete Attendance Log">
                 <i class="bi bi-trash"></i>
@@ -1214,7 +1606,6 @@
           `;
           desktopTbody.appendChild(tr);
 
-          // Mobile card layout
           const card = document.createElement("div");
           card.className = "dispatch-mobile-card mb-3 p-3";
           card.innerHTML = `
@@ -1223,12 +1614,15 @@
               <span class="small text-muted">${formatDate(row.work_date)}</span>
             </div>
             <div class="fw-bold text-dark fs-6 mb-2">${row.staff_id} ${row.staff_name || ""}</div>
-            <div class="small mb-1"><strong>Clock In:</strong> ${clockIn} (${inLoc})</div>
+            <div class="small mb-1">
+              <strong>Clock In:</strong> ${clockIn} (${inLoc})
+              <span class="badge ${punct.badgeClass} ms-1" style="font-size: 0.7rem;">${punct.label}</span>
+            </div>
             <div class="small mb-1"><strong>Clock Out:</strong> ${clockOut} ${outLoc}</div>
-            <div class="small mb-3"><strong>Work Hours:</strong> ${row.work_hours || "0.00"} hrs ${otHoursNum > 0 ? `(OT: ${otHoursNum.toFixed(1)} hrs)` : ""}</div>
+            <div class="small mb-3"><strong>Work Hours:</strong> ${missedOut ? '<span class="text-danger fw-bold">Incomplete</span>' : `${row.work_hours || "0.00"} hrs`} ${otHoursNum > 0 ? `(OT: ${otHoursNum.toFixed(1)} hrs)` : ""}</div>
             <div class="d-flex gap-2">
               <button type="button" onclick="openGpsModal(${row.id})" class="btn btn-more-action flex-fill">
-                View Details & GPS
+                ${missedOut ? "Fix Clock-Out & GPS" : "View Details & GPS"}
               </button>
               <button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-outline-danger btn-sm px-3 rounded-2" title="Delete Attendance Log">
                 <i class="bi bi-trash"></i>
@@ -1239,14 +1633,246 @@
         });
       }
 
+      // 3b. Render Monthly Summary (Per Month for Everyone + Drill-down per Person)
+      function renderMonthlySummary() {
+        const tbody = document.getElementById("monthlySummaryTableBody");
+        const mobileContainer = document.getElementById(
+          "monthlySummaryMobileContainer",
+        );
+        const monthVal =
+          document.getElementById("monthlySummaryMonthPick").value ||
+          getCurrentMonthStr();
+        const hideZero = document.getElementById("hideZeroDaysCheck").checked;
+        const query = (
+          document.getElementById("monthlySearchInput").value || ""
+        )
+          .toLowerCase()
+          .trim();
+
+        const staffMap = {};
+        allStaffDirectory.forEach((u) => {
+          staffMap[u.staff_id] = {
+            staff_id: u.staff_id,
+            staff_name: u.full_name || "Employee",
+            department: u.department || "-",
+            days: 0,
+            onTime: 0,
+            acceptable: 0,
+            late: 0,
+            missedOut: 0,
+            workHours: 0,
+            otHours: 0,
+          };
+        });
+
+        attendanceRecords.forEach((r) => {
+          if (!r.work_date || !r.work_date.startsWith(monthVal)) return;
+          if (!staffMap[r.staff_id]) {
+            staffMap[r.staff_id] = {
+              staff_id: r.staff_id,
+              staff_name: r.staff_name || "Employee",
+              department: r.department || "-",
+              days: 0,
+              onTime: 0,
+              acceptable: 0,
+              late: 0,
+              missedOut: 0,
+              workHours: 0,
+              otHours: 0,
+            };
+          }
+          const entry = staffMap[r.staff_id];
+          entry.days += 1;
+
+          const punct = getPunctualityInfo(r.clock_in_time);
+          if (punct.code === "on_time") entry.onTime += 1;
+          else if (punct.code === "acceptable") entry.acceptable += 1;
+          else if (punct.code === "late") entry.late += 1;
+
+          if (isMissedClockOut(r)) entry.missedOut += 1;
+          entry.workHours += parseFloat(r.work_hours || 0);
+          entry.otHours += parseFloat(r.ot_hours || 0);
+        });
+
+        let summaryRows = Object.values(staffMap);
+        if (hideZero) summaryRows = summaryRows.filter((s) => s.days > 0);
+        if (query) {
+          summaryRows = summaryRows.filter((s) =>
+            `${s.staff_id} ${s.staff_name} ${s.department}`
+              .toLowerCase()
+              .includes(query),
+          );
+        }
+
+        summaryRows.sort((a, b) => {
+          if (b.days !== a.days) return b.days - a.days;
+          return a.staff_id.localeCompare(b.staff_id);
+        });
+
+        tbody.innerHTML = "";
+        mobileContainer.innerHTML = "";
+
+        if (summaryRows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted small">No staff records match this filter for ${formatMonthLabel(monthVal)}.</td></tr>`;
+          mobileContainer.innerHTML = `<div class="text-center py-4 text-muted small">No staff records match this filter.</div>`;
+          return;
+        }
+
+        summaryRows.forEach((s) => {
+          const daysBadge =
+            s.days > 0
+              ? `<span class="badge bg-primary-subtle text-primary border px-3 py-2 rounded-pill fw-bold">${s.days} ${s.days === 1 ? "day" : "days"}</span>`
+              : `<span class="badge bg-light text-muted border px-3 py-2 rounded-pill">0 days</span>`;
+
+          const punctHtml =
+            s.days === 0
+              ? `<span class="text-muted small">—</span>`
+              : `<div class="d-flex flex-wrap justify-content-center gap-1">
+                  <span class="badge bg-success-subtle text-success border" style="font-size:0.72rem;">On Time: ${s.onTime}</span>
+                  <span class="badge bg-info-subtle text-info-emphasis border" style="font-size:0.72rem;">Grace: ${s.acceptable}</span>
+                  <span class="badge ${s.late > 0 ? "bg-danger-subtle text-danger border" : "bg-light text-muted border"}" style="font-size:0.72rem;">Late: ${s.late}</span>
+                </div>`;
+
+          const missedBadge =
+            s.missedOut > 0
+              ? `<span class="badge bg-danger text-white rounded-pill px-2 py-1">${s.missedOut} missed</span>`
+              : `<span class="text-muted small">0</span>`;
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td class="text-start ps-4">
+              <div class="fw-bold text-dark">${s.staff_id} — ${s.staff_name}</div>
+              <div class="text-muted small">${s.department}</div>
+            </td>
+            <td class="text-center">${daysBadge}</td>
+            <td class="text-center">${punctHtml}</td>
+            <td class="text-center">${missedBadge}</td>
+            <td class="text-center small">
+              <div class="fw-bold text-dark">${s.workHours.toFixed(2)} hrs</div>
+              ${s.otHours > 0 ? `<div class="text-muted">(OT: ${s.otHours.toFixed(1)} hrs)</div>` : ""}
+            </td>
+            <td class="text-center">
+              <button type="button" onclick="openPersonMonthlyReport('${s.staff_id}', '${monthVal}')" class="btn btn-more-action text-nowrap">
+                View Days
+              </button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+
+          const card = document.createElement("div");
+          card.className = "dispatch-mobile-card mb-3 p-3";
+          card.innerHTML = `
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <div class="fw-bold text-dark">${s.staff_id} — ${s.staff_name}</div>
+                <div class="small text-muted">${s.department}</div>
+              </div>
+              ${daysBadge}
+            </div>
+            <div class="d-flex flex-wrap gap-1 mb-2">
+              <span class="badge bg-success-subtle text-success border" style="font-size:0.72rem;">On Time: ${s.onTime}</span>
+              <span class="badge bg-info-subtle text-info-emphasis border" style="font-size:0.72rem;">Grace: ${s.acceptable}</span>
+              <span class="badge ${s.late > 0 ? "bg-danger-subtle text-danger border" : "bg-light text-muted border"}" style="font-size:0.72rem;">Late: ${s.late}</span>
+              ${s.missedOut > 0 ? `<span class="badge bg-danger text-white" style="font-size:0.72rem;">Missed Out: ${s.missedOut}</span>` : ""}
+            </div>
+            <div class="small text-muted mb-2">
+              <strong>Work Hours:</strong> ${s.workHours.toFixed(2)} hrs ${s.otHours > 0 ? `• <strong>OT:</strong> ${s.otHours.toFixed(1)} hrs` : ""}
+            </div>
+            <button type="button" onclick="openPersonMonthlyReport('${s.staff_id}', '${monthVal}')" class="btn btn-more-action w-100">
+              View Individual Days
+            </button>
+          `;
+          mobileContainer.appendChild(card);
+        });
+      }
+
+      // Drill down into a specific person's monthly attendance
+      function openPersonMonthlyReport(staffId, monthVal) {
+        drilldownStaffId = staffId;
+        drilldownMonth = monthVal;
+        activeDateFilter = "specific_month";
+        specificMonthPicked = monthVal;
+        activeStatusFilter = "all";
+
+        document.getElementById("selectedDateLabel").innerText =
+          `Month: ${formatMonthLabel(monthVal)}`;
+        document.getElementById("selectedStatusLabel").innerText = "All Status";
+        document.getElementById("logSearchInput").value = "";
+        const mInput = document.getElementById("calendarMonthPick");
+        if (mInput) mInput.value = monthVal;
+
+        updatePersonScorecard(staffId, monthVal);
+        switchAttendanceView("daily");
+      }
+
+      function updatePersonScorecard(staffId, monthVal) {
+        const banner = document.getElementById("personScorecardBanner");
+        const staffObj = allStaffDirectory.find((u) => u.staff_id === staffId);
+        const personLogs = attendanceRecords.filter(
+          (r) =>
+            r.staff_id === staffId &&
+            r.work_date &&
+            r.work_date.startsWith(monthVal),
+        );
+        const displayName = staffObj
+          ? `${staffObj.full_name} (${staffObj.staff_id})`
+          : personLogs[0]
+            ? `${personLogs[0].staff_name} (${staffId})`
+            : staffId;
+
+        let onTime = 0,
+          acceptable = 0,
+          late = 0,
+          missed = 0,
+          totalWork = 0,
+          totalOt = 0;
+        personLogs.forEach((r) => {
+          const p = getPunctualityInfo(r.clock_in_time);
+          if (p.code === "on_time") onTime++;
+          else if (p.code === "acceptable") acceptable++;
+          else if (p.code === "late") late++;
+          if (isMissedClockOut(r)) missed++;
+          totalWork += parseFloat(r.work_hours || 0);
+          totalOt += parseFloat(r.ot_hours || 0);
+        });
+
+        document.getElementById("scorecardPersonTitle").innerText = displayName;
+        document.getElementById("scorecardMonthLabel").innerText =
+          `— ${formatMonthLabel(monthVal)}`;
+        document.getElementById("scorecardMetricsRow").innerHTML = `
+          <div class="col-6 col-md-2"><div class="p-2 bg-white rounded border"><div class="small text-muted">Clock-Ins</div><div class="fw-bold text-primary fs-6">${personLogs.length} days</div></div></div>
+          <div class="col-6 col-md-2"><div class="p-2 bg-white rounded border"><div class="small text-muted">On Time</div><div class="fw-bold text-success fs-6">${onTime}</div></div></div>
+          <div class="col-6 col-md-2"><div class="p-2 bg-white rounded border"><div class="small text-muted">Acceptable</div><div class="fw-bold text-info-emphasis fs-6">${acceptable}</div></div></div>
+          <div class="col-6 col-md-2"><div class="p-2 bg-white rounded border"><div class="small text-muted">Late</div><div class="fw-bold text-danger fs-6">${late}</div></div></div>
+          <div class="col-6 col-md-2"><div class="p-2 bg-white rounded border"><div class="small text-muted">Missed Out</div><div class="fw-bold ${missed > 0 ? "text-danger" : "text-secondary"} fs-6">${missed}</div></div></div>
+          <div class="col-6 col-md-2"><div class="p-2 bg-white rounded border"><div class="small text-muted">Work / OT</div><div class="fw-bold text-dark small pt-1">${totalWork.toFixed(1)}h / ${totalOt.toFixed(1)}h</div></div></div>
+        `;
+        banner.classList.remove("d-none");
+      }
+
+      function exitPersonDrilldown() {
+        drilldownStaffId = "";
+        drilldownMonth = "";
+        document
+          .getElementById("personScorecardBanner")
+          .classList.add("d-none");
+        switchAttendanceView("monthly");
+      }
+
       // 4. Filter controls
       function setDatePreset(mode, labelText) {
         activeDateFilter = mode;
         specificDatePicked = "";
-        document.getElementById("selectedDateLabel").innerText = labelText;
+        specificMonthPicked = "";
+        document.getElementById("selectedDateLabel").innerText =
+          mode === "this_month"
+            ? `This Month (${formatMonthLabel(getCurrentMonthStr())})`
+            : labelText;
 
         const dateInput = document.getElementById("calendarDatePick");
         if (dateInput) dateInput.value = "";
+        const monthInput = document.getElementById("calendarMonthPick");
+        if (monthInput) monthInput.value = "";
 
         renderTable();
       }
@@ -1256,6 +1882,9 @@
 
         activeDateFilter = "specific";
         specificDatePicked = dateValue;
+        specificMonthPicked = "";
+        const monthInput = document.getElementById("calendarMonthPick");
+        if (monthInput) monthInput.value = "";
 
         const [year, month, day] = dateValue.split("-");
         document.getElementById("selectedDateLabel").innerText =
@@ -1265,6 +1894,29 @@
         const bsDropdown = bootstrap.Dropdown.getInstance(dropdownEl);
         if (bsDropdown) bsDropdown.hide();
 
+        renderTable();
+      }
+
+      function handleSpecificMonth(monthValue) {
+        if (!monthValue) return;
+
+        activeDateFilter = "specific_month";
+        specificMonthPicked = monthValue;
+        specificDatePicked = "";
+        const dateInput = document.getElementById("calendarDatePick");
+        if (dateInput) dateInput.value = "";
+
+        document.getElementById("selectedDateLabel").innerText =
+          `Month: ${formatMonthLabel(monthValue)}`;
+
+        const dropdownEl = document.getElementById("dateFilterDropdown");
+        const bsDropdown = bootstrap.Dropdown.getInstance(dropdownEl);
+        if (bsDropdown) bsDropdown.hide();
+
+        if (drilldownStaffId) {
+          drilldownMonth = monthValue;
+          updatePersonScorecard(drilldownStaffId, monthValue);
+        }
         renderTable();
       }
 
@@ -1278,7 +1930,7 @@
         renderTable();
       }
 
-      // 5. GPS Inspection Modal
+      // 5. GPS Inspection & Fix Missed Clock-Out Modal
       function openGpsModal(recordId) {
         const row = attendanceRecords.find(
           (r) => Number(r.id) === Number(recordId),
@@ -1302,8 +1954,8 @@
         if (!isOffsite) {
           iconEl.innerText = "🏢";
           taskEl.innerText = "Main Office Technical Operations / Workshop";
-          valLabelEl.innerText = "Assigned Boundary:";
-          valDateEl.innerText = "Main Office Perimeter (100m Geofence)";
+          valLabelEl.innerText = "Work Date:";
+          valDateEl.innerText = `${formatDate(row.work_date)} • Main Office Perimeter`;
         } else {
           iconEl.innerText = "👷";
           taskEl.innerText = "External Project Site Duty";
@@ -1311,12 +1963,13 @@
           valDateEl.innerText = formatDate(row.work_date);
         }
 
-        // Clock-in coordinates
         const btnMapIn = document.getElementById("btnMapIn");
         const inTime = row.clock_in_time
           ? row.clock_in_time.substring(0, 5)
           : "--:--";
-        document.getElementById("detailInTime").innerText = inTime;
+        const punct = getPunctualityInfo(row.clock_in_time);
+        document.getElementById("detailInTime").innerHTML =
+          `${inTime} <span class="badge ${punct.badgeClass} ms-1" style="font-size: 0.7rem;">${punct.label}</span>`;
         document.getElementById("detailInLocation").innerText =
           row.clock_in_location || "--";
 
@@ -1333,19 +1986,20 @@
           btnMapIn.style.pointerEvents = "none";
         }
 
-        // Clock-out coordinates
         const btnMapOut = document.getElementById("btnMapOut");
-        const isClockedOut =
-          row.clock_out_time !== null && row.clock_out_time !== "";
-        const outTime = isClockedOut
+        const clockedOut = hasClockOut(row);
+        const missedOut = isMissedClockOut(row);
+        const outTime = clockedOut
           ? row.clock_out_time.substring(0, 5)
-          : "--:--";
+          : missedOut
+            ? "Missed Clock-Out"
+            : "--:-- (On Duty)";
         document.getElementById("detailOutTime").innerText = outTime;
-        document.getElementById("detailOutLocation").innerText = isClockedOut
+        document.getElementById("detailOutLocation").innerText = clockedOut
           ? row.clock_out_location || row.clock_in_location
           : "--";
 
-        if (isClockedOut && row.clock_out_lat && row.clock_out_lng) {
+        if (clockedOut && row.clock_out_lat && row.clock_out_lng) {
           document.getElementById("detailOutCoords").innerText =
             `${parseFloat(row.clock_out_lat).toFixed(6)}, ${parseFloat(row.clock_out_lng).toFixed(6)}`;
           btnMapOut.href = `https://www.google.com/maps?q=${row.clock_out_lat},${row.clock_out_lng}`;
@@ -1358,7 +2012,17 @@
           btnMapOut.style.pointerEvents = "none";
         }
 
-        // Hide full logs modal if open
+        const fixSection = document.getElementById("fixClockOutSection");
+        if (!clockedOut) {
+          document.getElementById("fixClockOutRecordId").value = row.id;
+          document.getElementById("fixClockOutTimeInput").value = "17:00";
+          document.getElementById("fixClockOutLocInput").value =
+            row.clock_in_location || "Main Office";
+          fixSection.classList.remove("d-none");
+        } else {
+          fixSection.classList.add("d-none");
+        }
+
         const fullModalEl = document.getElementById("fullAttendanceModal");
         if (fullModalEl) {
           const fullInstance = bootstrap.Modal.getInstance(fullModalEl);
@@ -1368,6 +2032,75 @@
         new bootstrap.Modal(
           document.getElementById("statusDetailModal"),
         ).show();
+      }
+
+      // 5b. Submit Admin Fix Missed Clock-Out
+      function submitFixClockOut() {
+        const recordId = document.getElementById("fixClockOutRecordId").value;
+        const clockOutTime = document.getElementById(
+          "fixClockOutTimeInput",
+        ).value;
+        const clockOutLoc = document
+          .getElementById("fixClockOutLocInput")
+          .value.trim();
+        const btn = document.getElementById("btnSaveFixClockOut");
+
+        if (!recordId || !clockOutTime) {
+          showCustomPopup(
+            "warning",
+            "Missing Time",
+            "Please choose a valid clock-out time.",
+          );
+          return;
+        }
+
+        const currentUser = JSON.parse(
+          sessionStorage.getItem("kca_user") || "{}",
+        );
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm"></span>`;
+
+        const formData = new FormData();
+        formData.append("action", "admin_fix_clockout");
+        formData.append("staff_id", currentUser.id || "ADMIN");
+        formData.append("record_id", recordId);
+        formData.append("clock_out_time", clockOutTime);
+        formData.append("clock_out_location", clockOutLoc);
+
+        fetch("../php/attendance.php", {
+          method: "POST",
+          body: formData,
+        })
+          .then((res) => res.json())
+          .then((data) => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Save`;
+
+            const detailModal = bootstrap.Modal.getInstance(
+              document.getElementById("statusDetailModal"),
+            );
+            if (detailModal) detailModal.hide();
+
+            if (data.success) {
+              showCustomPopup("success", "Clock-Out Updated", data.message);
+              loadAttendanceData();
+            } else {
+              showCustomPopup(
+                "danger",
+                "Update Failed",
+                data.message || "Could not update clock-out time.",
+              );
+            }
+          })
+          .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Save`;
+            showCustomPopup(
+              "danger",
+              "Network Error",
+              "Could not reach the server.",
+            );
+          });
       }
 
       // 6. CSV Exporter
@@ -1420,14 +2153,25 @@
         }
 
         let csvContent =
-          "Staff ID,Staff Name,Date,Clock In,Clock In Location,Clock Out,Clock Out Location,Work Hours,OT Hours,Status\n";
+          "Staff ID,Staff Name,Date,Clock In,Punctuality,Clock In Location,Clock Out,Clock Out Location,Work Hours,OT Hours,Status\n";
 
         filtered.forEach((r) => {
           const name = `"${(r.staff_name || "").replace(/"/g, '""')}"`;
           const inLoc = `"${(r.clock_in_location || "").replace(/"/g, '""')}"`;
           const outLoc = `"${(r.clock_out_location || "").replace(/"/g, '""')}"`;
+          const punct = getPunctualityInfo(r.clock_in_time).label;
+          const statusLabel = hasClockOut(r)
+            ? r.punch_status === "Site"
+              ? "Completed (Site)"
+              : "Completed (Main Office)"
+            : isMissedClockOut(r)
+              ? "Missed Clock-Out"
+              : "On Duty";
+          const hoursVal = isMissedClockOut(r)
+            ? "Incomplete"
+            : r.work_hours || "0.00";
 
-          csvContent += `${r.staff_id},${name},${r.work_date},${r.clock_in_time || "--"},${inLoc},${r.clock_out_time || "--"},${outLoc},${r.work_hours || "0.00"},${r.ot_hours || "0.00"},${r.punch_status || "Office"}\n`;
+          csvContent += `${r.staff_id},${name},${r.work_date},${r.clock_in_time || "--"},"${punct}",${inLoc},${r.clock_out_time || "--"},${outLoc},${hoursVal},${r.ot_hours || "0.00"},"${statusLabel}"\n`;
         });
 
         const blob = new Blob([csvContent], {
@@ -1455,35 +2199,48 @@
           fullTbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">No attendance records in database.</td></tr>`;
         } else {
           attendanceRecords.forEach((row) => {
-            const isClockedOut =
-              row.clock_out_time !== null && row.clock_out_time !== "";
+            const clockedOut = hasClockOut(row);
+            const missedOut = isMissedClockOut(row);
+            const punct = getPunctualityInfo(row.clock_in_time);
             const clockIn = row.clock_in_time
               ? row.clock_in_time.substring(0, 5)
               : "--:--";
-            const clockOut = isClockedOut
+            const clockOut = clockedOut
               ? row.clock_out_time.substring(0, 5)
               : "--:--";
-            const inLoc = row.clock_in_location || "Office";
-            const outLoc = isClockedOut
+            const inLoc = row.clock_in_location || "Main Office";
+            const outLoc = clockedOut
               ? row.clock_out_location || inLoc
-              : "(On Duty)";
+              : missedOut
+                ? "(Missed Out)"
+                : "(On Duty)";
+            const badgeCls = clockedOut
+              ? "bg-success text-white"
+              : missedOut
+                ? "bg-danger-subtle text-danger border"
+                : "bg-primary-subtle text-primary border";
+            const badgeTxt = clockedOut
+              ? row.punch_status || "Office"
+              : missedOut
+                ? "Missed Clock-Out"
+                : "On Duty";
 
             const tr = document.createElement("tr");
             tr.innerHTML = `
               <td class="fw-bold ps-3">${row.staff_id} ${row.staff_name || ""}</td>
               <td>${formatDate(row.work_date)}</td>
-              <td>${clockIn} (${inLoc})</td>
+              <td>${clockIn} (${inLoc}) <span class="badge ${punct.badgeClass} ms-1" style="font-size:0.68rem;">${punct.label}</span></td>
               <td>${clockOut} ${outLoc}</td>
-              <td class="fw-bold">${row.work_hours || "0.00"} hrs</td>
-              <td><span class="badge ${isClockedOut ? "bg-success text-white" : "bg-primary-subtle text-primary border"} px-2 py-1">${row.punch_status || "Office"}</span></td>
+              <td class="fw-bold">${missedOut ? '<span class="text-danger">Incomplete</span>' : `${row.work_hours || "0.00"} hrs`}</td>
+              <td><span class="badge ${badgeCls} px-2 py-1">${badgeTxt}</span></td>
               <td class="text-center text-nowrap">
-            <button type="button" onclick="openGpsModal(${row.id})" class="btn btn-sm btn-more-action py-0 px-2 small me-1">
-              More
-            </button>
-            <button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-sm btn-outline-danger py-0 px-2 small" title="Delete Log">
-              <i class="bi bi-trash"></i>
-            </button>
-          </td>
+                <button type="button" onclick="openGpsModal(${row.id})" class="btn btn-sm btn-more-action py-0 px-2 small me-1">
+                  ${missedOut ? "Fix / More" : "More"}
+                </button>
+                <button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-sm btn-outline-danger py-0 px-2 small" title="Delete Log">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </td>
             `;
             fullTbody.appendChild(tr);
           });
@@ -1494,47 +2251,46 @@
         ).show();
       }
 
-      // Open Delete Confirmation Popup
+      // 8. Delete Attendance Log Modal
       function openDeleteAttendanceModal(recordId) {
         const row = attendanceRecords.find(
           (r) => Number(r.id) === Number(recordId),
         );
         if (!row) return;
 
-        // Close the Full Directory popup if it is open
         const fullModalEl = document.getElementById("fullAttendanceModal");
         if (fullModalEl) {
           const fullInstance = bootstrap.Modal.getInstance(fullModalEl);
           if (fullInstance) fullInstance.hide();
         }
 
-        document.getElementById("deleteAttendanceMessage").innerHTML = `
-          Delete attendance punch for <strong>${row.staff_name || "Staff"} (${row.staff_id})</strong> on <strong>${formatDate(row.work_date)}</strong>?<br><br>
-          <span class="text-dark">This will permanently remove the clock-in/out record from the timesheet.</span>
-        `;
+        document.getElementById("deleteAttendanceMessage").innerHTML =
+          `Are you sure you want to permanently delete the attendance log for <strong>${row.staff_name || "Staff"} (${row.staff_id})</strong> on <strong>${formatDate(row.work_date)}</strong>?`;
 
-        const btnConfirm = document.getElementById(
+        const confirmBtn = document.getElementById(
           "btnConfirmDeleteAttendance",
         );
-        btnConfirm.onclick = () => {
-          btnConfirm.disabled = true;
-          btnConfirm.innerText = "DELETING...";
+        const currentUser = JSON.parse(
+          sessionStorage.getItem("kca_user") || "{}",
+        );
 
-          const currentUser = JSON.parse(
-            sessionStorage.getItem("kca_user") || "{}",
-          );
+        confirmBtn.onclick = function () {
+          confirmBtn.disabled = true;
+          confirmBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Deleting...`;
+
           const formData = new FormData();
+          formData.append("action", "admin_delete_attendance");
           formData.append("staff_id", currentUser.id || "ADMIN");
-          formData.append("record_id", recordId);
+          formData.append("record_id", row.id);
 
-          fetch("../php/attendance.php?action=admin_delete_attendance", {
+          fetch("../php/attendance.php", {
             method: "POST",
             body: formData,
           })
             .then((res) => res.json())
             .then((data) => {
-              btnConfirm.disabled = false;
-              btnConfirm.innerText = "DELETE";
+              confirmBtn.disabled = false;
+              confirmBtn.innerHTML = `<i class="bi bi-trash-fill me-1"></i> Delete Log`;
 
               const delModal = bootstrap.Modal.getInstance(
                 document.getElementById("deleteAttendanceModal"),
@@ -1542,20 +2298,28 @@
               if (delModal) delModal.hide();
 
               if (data.success) {
-                showCustomPopup("success", "Log Deleted", data.message);
+                showCustomPopup(
+                  "success",
+                  "Record Deleted",
+                  data.message || "Attendance log deleted successfully.",
+                );
                 loadAttendanceData();
               } else {
                 showCustomPopup(
-                  "info",
-                  "Notice",
+                  "danger",
+                  "Delete Failed",
                   data.message || "Could not delete record.",
                 );
               }
             })
             .catch(() => {
-              btnConfirm.disabled = false;
-              btnConfirm.innerText = "DELETE";
-              showCustomPopup("info", "Error", "Unable to connect to server.");
+              confirmBtn.disabled = false;
+              confirmBtn.innerHTML = `<i class="bi bi-trash-fill me-1"></i> Delete Log`;
+              showCustomPopup(
+                "danger",
+                "Network Error",
+                "Could not reach server.",
+              );
             });
         };
 
@@ -1564,7 +2328,7 @@
         ).show();
       }
 
-      // Show Custom Success/Error Popup
+      // 9. Custom Styled Feedback Popup
       function showCustomPopup(type, title, message) {
         const iconEl = document.getElementById("statusAlertIcon");
         const titleEl = document.getElementById("statusAlertTitle");
@@ -1573,38 +2337,42 @@
         if (type === "success") {
           iconEl.innerHTML =
             '<i class="bi bi-check-circle-fill text-success"></i>';
-          titleEl.className = "fw-bold mb-2 text-success";
-        } else {
+        } else if (type === "warning") {
           iconEl.innerHTML =
-            '<i class="bi bi-info-circle-fill text-primary"></i>';
-          titleEl.className = "fw-bold mb-2 text-primary";
+            '<i class="bi bi-exclamation-triangle-fill text-warning"></i>';
+        } else {
+          iconEl.innerHTML = '<i class="bi bi-x-circle-fill text-danger"></i>';
         }
 
         titleEl.innerText = title;
         msgEl.innerHTML = message;
+
         new bootstrap.Modal(document.getElementById("statusAlertModal")).show();
       }
 
-      // 8. Prevent dark screen modal freezes
+      // Guarantee modal backdrop cleans up properly
       [
         "statusDetailModal",
         "exportModal",
         "fullAttendanceModal",
         "deleteAttendanceModal",
         "statusAlertModal",
-      ].forEach((modalId) => {
-        const el = document.getElementById(modalId);
+      ].forEach((id) => {
+        const el = document.getElementById(id);
         if (el) {
           el.addEventListener("hidden.bs.modal", function () {
-            document
-              .querySelectorAll(".modal-backdrop")
-              .forEach((b) => b.remove());
-            document.body.classList.remove("modal-open");
-            document.body.style.removeProperty("overflow");
-            document.body.style.removeProperty("padding-right");
+            if (!document.querySelector(".modal.show")) {
+              document
+                .querySelectorAll(".modal-backdrop")
+                .forEach((b) => b.remove());
+              document.body.classList.remove("modal-open");
+              document.body.style = "";
+            }
           });
         }
       });
     </script>
+
+    <script src="notifications.js"></script>
   </body>
 </html>

@@ -30,10 +30,15 @@
     <div class="brand-accent-bar"></div>
 
     <!-- Navigation Bar -->
-    <nav class="navbar navbar-expand-md navbar-light bg-white py-2 shadow-sm sticky-top">
+    <nav
+      class="navbar navbar-expand-md navbar-light bg-white py-2 shadow-sm sticky-top"
+    >
       <div class="container d-flex justify-content-between align-items-center">
         <!-- Logo -->
-        <a class="navbar-brand d-flex align-items-center p-0" href="staff-attendance.html">
+        <a
+          class="navbar-brand d-flex align-items-center p-0"
+          href="staff-attendance.html"
+        >
           <img
             src="../img/KCAConnect.png"
             alt="KCAConnect Logo"
@@ -60,25 +65,40 @@
           <!-- Center Navigation Links -->
           <ul class="navbar-nav mx-auto my-2 my-md-0 gap-1 gap-md-2">
             <li class="nav-item">
-              <a class="nav-link active fw-bold text-tnb-blue px-3 py-2 rounded-3 bg-light" href="staff-attendance.html">
+              <a
+                class="nav-link active fw-bold text-tnb-blue px-3 py-2 rounded-3 bg-light"
+                href="staff-attendance.html"
+              >
                 <i class="bi bi-clock-history me-1"></i> Attendance
               </a>
             </li>
             <li class="nav-item">
-              <a class="nav-link fw-semibold text-secondary hover-blue px-3 py-2 rounded-3" href="staff-leave.html">
+              <a
+                class="nav-link fw-semibold text-secondary hover-blue px-3 py-2 rounded-3"
+                href="staff-leave.html"
+              >
                 <i class="bi bi-calendar2-check me-1"></i> e-Leave
               </a>
             </li>
             <li class="nav-item">
-              <a class="nav-link fw-semibold text-secondary hover-blue px-3 py-2 rounded-3" href="staff-profile.html">
+              <a
+                class="nav-link fw-semibold text-secondary hover-blue px-3 py-2 rounded-3"
+                href="staff-profile.html"
+              >
                 <i class="bi bi-person-badge me-1"></i> Profile
               </a>
             </li>
           </ul>
 
           <!-- Right: Staff Profile & Logout Button -->
-          <div class="d-flex align-items-center justify-content-between justify-content-md-end gap-3 pt-2 pt-md-0 border-top border-md-0">
-            <span class="fw-bold text-dark" id="staffDisplayName" style="font-size: 0.92rem">
+          <div
+            class="d-flex align-items-center justify-content-between justify-content-md-end gap-3 pt-2 pt-md-0 border-top border-md-0"
+          >
+            <span
+              class="fw-bold text-dark"
+              id="staffDisplayName"
+              style="font-size: 0.92rem"
+            >
               Loading...
             </span>
 
@@ -576,6 +596,22 @@
         radiusMeters: 100,
       };
 
+      // Wisma TNB Ipoh— Karina (KCA-009)
+      const WISMA_TNB_IPOH = {
+        lat: 4.589444,
+        lng: 101.071667,
+        radiusMeters: 200,
+      };
+
+      function isKarinaWismaWeekday(staffId) {
+        const day = new Date().getDay(); // 0=Sun, 1=Mon ... 5=Fri, 6=Sat
+        return (
+          String(staffId || "").toUpperCase() === "KCA-009" &&
+          day >= 1 &&
+          day <= 5
+        );
+      }
+
       let activeSitePermission = null;
       let activeClockInTimeStr = null;
       let cachedHistory = []; // Local cache to support instant UI rendering
@@ -638,7 +674,9 @@
 
       // 2. Load History & Session Data on Page Load
       window.addEventListener("DOMContentLoaded", () => {
-        const rawUser = sessionStorage.getItem("kca_user") || localStorage.getItem("kca_user");
+        const rawUser =
+          sessionStorage.getItem("kca_user") ||
+          localStorage.getItem("kca_user");
         if (!rawUser) {
           window.location.href = "login.html";
           return;
@@ -651,10 +689,10 @@
 
         const nameEl = document.getElementById("staffDisplayName");
         if (nameEl) nameEl.innerText = label;
-        
+
         const modalIdEl = document.getElementById("modalStaffIdDisplay");
         if (modalIdEl) modalIdEl.innerText = label;
-        
+
         const logsNameEl = document.getElementById("modalFullLogsStaffName");
         if (logsNameEl) logsNameEl.innerText = `Employee: ${label}`;
 
@@ -662,12 +700,15 @@
       });
 
       function loadAttendanceStatus() {
-        const rawUser = sessionStorage.getItem("kca_user") || localStorage.getItem("kca_user") || "{}";
+        const rawUser =
+          sessionStorage.getItem("kca_user") ||
+          localStorage.getItem("kca_user") ||
+          "{}";
         const user = JSON.parse(rawUser);
         const staffId = user.id || user.staff_id || "";
 
         fetch(
-          `../php/attendance.php?action=get_status&staff_id=${encodeURIComponent(staffId)}&_t=${Date.now()}`
+          `../php/attendance.php?action=get_status&staff_id=${encodeURIComponent(staffId)}&_t=${Date.now()}`,
         )
           .then((res) => res.json())
           .then((data) => {
@@ -697,7 +738,9 @@
             cachedHistory = data.history || [];
             if (data.today_punch && data.today_punch.clock_in_time) {
               const todayDateStr = data.today_punch.work_date;
-              const existsInHistory = cachedHistory.some(h => h.work_date === todayDateStr);
+              const existsInHistory = cachedHistory.some(
+                (h) => h.work_date === todayDateStr,
+              );
               if (!existsInHistory) {
                 cachedHistory.unshift({
                   work_date: todayDateStr,
@@ -705,7 +748,7 @@
                   clock_out_time: data.today_punch.clock_out_time || null,
                   work_hours: data.today_punch.work_hours || "0.0",
                   ot_hours: data.today_punch.ot_hours || "0.0",
-                  status: data.today_punch.status || "Office"
+                  status: data.today_punch.status || "Office",
                 });
               }
             }
@@ -729,32 +772,61 @@
         };
 
         const doClockIn = (lat, lng) => {
-          const distToHQ = getDistanceMeters(lat, lng, LAHAT_HQ.lat, LAHAT_HQ.lng);
-          
+          const rawUser =
+            sessionStorage.getItem("kca_user") ||
+            localStorage.getItem("kca_user") ||
+            "{}";
+          const user = JSON.parse(rawUser);
+          const staffId = user.id || user.staff_id || "";
+
+          const distToHQ = getDistanceMeters(
+            lat,
+            lng,
+            LAHAT_HQ.lat,
+            LAHAT_HQ.lng,
+          );
+          const distToWisma = getDistanceMeters(
+            lat,
+            lng,
+            WISMA_TNB_IPOH.lat,
+            WISMA_TNB_IPOH.lng,
+          );
+          const isKarina = String(staffId).toUpperCase() === "KCA-009";
+          const isSaturday = new Date().getDay() === 6;
+
           let siteName = "Main Office";
           let punchStatus = "Office";
 
-          if (distToHQ <= 100) {
+          if (distToHQ <= LAHAT_HQ.radiusMeters) {
             siteName = "Main Office";
             punchStatus = "Office";
+          } else if (
+            isKarinaWismaWeekday(staffId) &&
+            distToWisma <= WISMA_TNB_IPOH.radiusMeters
+          ) {
+            siteName = "Wisma TNB Ipoh";
+            punchStatus = "Site";
           } else if (activeSitePermission) {
             punchStatus = "Site";
             siteName = activeSitePermission.site_location || "Authorized Site";
           } else {
             restoreBtn();
+            const extraNote =
+              isKarina &&
+              isSaturday &&
+              distToWisma <= WISMA_TNB_IPOH.radiusMeters
+                ? `<br><br><strong>Saturday Reminder:</strong> Saturday shifts must be clocked in at <strong>Main Office</strong>.`
+                : `<br><br>If you are deployed to an external site, ask your Admin to grant Off-Site Permission.`;
             showCustomPopup(
               "blocked",
               "Punch Blocked",
-              `You are <strong>${Math.round(distToHQ)} meters</strong> away from Main Office.<br><br>If you are deployed to an external site, ask your Admin to grant Off-Site Permission.`
+              `You are <strong>${Math.round(distToHQ)} meters</strong> away from Main Office.${extraNote}`,
             );
             return;
           }
 
-          const rawUser = sessionStorage.getItem("kca_user") || localStorage.getItem("kca_user") || "{}";
-          const user = JSON.parse(rawUser);
-          const staffId = user.id || user.staff_id || "";
-
           const formData = new FormData();
+
           formData.append("staff_id", staffId);
           formData.append("lat", lat || "");
           formData.append("lng", lng || "");
@@ -772,9 +844,9 @@
                 showCustomPopup(
                   "success",
                   "Clock-In Successful!",
-                  `Punch recorded at <strong>${data.time_in}</strong>.<br>Location: <strong>${data.location}</strong> (${punchStatus}).`
+                  `Punch recorded at <strong>${data.time_in}</strong>.<br>Location: <strong>${data.location}</strong> (${punchStatus}).`,
                 );
-                
+
                 // --- IMMEDIATE UI TABLE RENDERING PATCH ---
                 const todayStr = new Date().toISOString().split("T")[0];
                 const newEntry = {
@@ -783,13 +855,16 @@
                   clock_out_time: null,
                   work_hours: "0.0",
                   ot_hours: "0.0",
-                  status: punchStatus
+                  status: punchStatus,
                 };
-                
+
                 // Prepend or update today's entry in cached history instantly
-                const existingIndex = cachedHistory.findIndex(h => h.work_date === todayStr);
+                const existingIndex = cachedHistory.findIndex(
+                  (h) => h.work_date === todayStr,
+                );
                 if (existingIndex >= 0) {
-                  cachedHistory[existingIndex].clock_in_time = data.time_in + ":00";
+                  cachedHistory[existingIndex].clock_in_time =
+                    data.time_in + ":00";
                   cachedHistory[existingIndex].status = punchStatus;
                 } else {
                   cachedHistory.unshift(newEntry);
@@ -807,12 +882,20 @@
             })
             .catch(() => {
               restoreBtn();
-              showCustomPopup("blocked", "Connection Error", "Failed to connect to server.");
+              showCustomPopup(
+                "blocked",
+                "Connection Error",
+                "Failed to connect to server.",
+              );
             });
         };
 
         if (!navigator.geolocation) {
-          showCustomPopup("blocked", "GPS Required", "Geolocation is not supported by your browser.");
+          showCustomPopup(
+            "blocked",
+            "GPS Required",
+            "Geolocation is not supported by your browser.",
+          );
           restoreBtn();
           return;
         }
@@ -821,9 +904,13 @@
           (pos) => doClockIn(pos.coords.latitude, pos.coords.longitude),
           () => {
             restoreBtn();
-            showCustomPopup("blocked", "GPS Blocked", "Please allow location access to clock in.");
+            showCustomPopup(
+              "blocked",
+              "GPS Blocked",
+              "Please allow location access to clock in.",
+            );
           },
-          { enableHighAccuracy: true, timeout: 5000 }
+          { enableHighAccuracy: true, timeout: 5000 },
         );
       }
 
@@ -839,15 +926,37 @@
         };
 
         const doClockOut = (lat, lng) => {
-          const rawUser = sessionStorage.getItem("kca_user") || localStorage.getItem("kca_user") || "{}";
+          const rawUser =
+            sessionStorage.getItem("kca_user") ||
+            localStorage.getItem("kca_user") ||
+            "{}";
           const user = JSON.parse(rawUser);
           const staffId = user.id || user.staff_id || "";
-          
+
           let outLocation = "Main Office";
           if (lat && lng) {
-            const dist = getDistanceMeters(lat, lng, LAHAT_HQ.lat, LAHAT_HQ.lng);
-            if (dist > 100 && activeSitePermission) {
-              outLocation = activeSitePermission.site_location || "Authorized Site";
+            const dist = getDistanceMeters(
+              lat,
+              lng,
+              LAHAT_HQ.lat,
+              LAHAT_HQ.lng,
+            );
+            const distWisma = getDistanceMeters(
+              lat,
+              lng,
+              WISMA_TNB_IPOH.lat,
+              WISMA_TNB_IPOH.lng,
+            );
+            if (dist <= LAHAT_HQ.radiusMeters) {
+              outLocation = "Main Office";
+            } else if (
+              isKarinaWismaWeekday(staffId) &&
+              distWisma <= WISMA_TNB_IPOH.radiusMeters
+            ) {
+              outLocation = "Wisma TNB Ipoh";
+            } else if (activeSitePermission) {
+              outLocation =
+                activeSitePermission.site_location || "Authorized Site";
             }
           }
 
@@ -868,12 +977,14 @@
                 showCustomPopup(
                   "info",
                   "Clock-Out Complete",
-                  `Shift ended at <strong>${data.time_out}</strong>.<br>Total worked: <strong>${data.worked_hours} hrs</strong>.`
+                  `Shift ended at <strong>${data.time_out}</strong>.<br>Total worked: <strong>${data.worked_hours} hrs</strong>.`,
                 );
-                
+
                 // --- IMMEDIATE UI TABLE RENDERING PATCH ---
                 const todayStr = new Date().toISOString().split("T")[0];
-                const existing = cachedHistory.find(h => h.work_date === todayStr);
+                const existing = cachedHistory.find(
+                  (h) => h.work_date === todayStr,
+                );
                 if (existing) {
                   existing.clock_out_time = data.time_out + ":00";
                   existing.work_hours = data.worked_hours;
@@ -890,7 +1001,11 @@
             })
             .catch(() => {
               restoreBtn();
-              showCustomPopup("blocked", "Connection Error", "Failed to record clock-out.");
+              showCustomPopup(
+                "blocked",
+                "Connection Error",
+                "Failed to record clock-out.",
+              );
             });
         };
 
@@ -902,7 +1017,7 @@
         navigator.geolocation.getCurrentPosition(
           (pos) => doClockOut(pos.coords.latitude, pos.coords.longitude),
           () => doClockOut(null, null),
-          { enableHighAccuracy: false, timeout: 4000 }
+          { enableHighAccuracy: false, timeout: 4000 },
         );
       }
 
@@ -931,7 +1046,10 @@
 
         const calculatedOT = (otMinutes / 60).toFixed(1);
 
-        const rawUser = sessionStorage.getItem("kca_user") || localStorage.getItem("kca_user") || "{}";
+        const rawUser =
+          sessionStorage.getItem("kca_user") ||
+          localStorage.getItem("kca_user") ||
+          "{}";
         const user = JSON.parse(rawUser);
         const staffId = user.id || user.staff_id || "";
 
@@ -1065,8 +1183,9 @@
         btnOut.disabled = false;
         btnOut.classList.add("active-punch");
 
-        document.getElementById("summaryPunchStatus").innerText =
-          `Clocked In (${timeIn})`;
+        const pInfo = getStaffPunctuality(timeIn);
+        document.getElementById("summaryPunchStatus").innerHTML =
+          `Clocked In (${timeIn}) <span class="badge ${pInfo.badgeClass} ms-1" style="font-size: 0.72rem;">${pInfo.label}</span>`;
         document.getElementById("summaryPunchStatus").className =
           "text-success fw-bold";
 
@@ -1085,11 +1204,19 @@
         btnOut.classList.remove("active-punch");
         btnOut.innerHTML = `<span class="badge rounded-circle p-1" style="background-color: #ef4444;"></span> CLOCKED-OUT`;
 
-        const outDisplay = timeOut ? `(Out: ${timeOut})` : '';
-        document.getElementById("summaryPunchStatus").innerText = `Completed ${outDisplay}`;
-        document.getElementById("summaryPunchStatus").className = "text-primary fw-bold";
+        const outDisplay = timeOut ? `(Out: ${timeOut})` : "";
+        const pInfo = timeIn ? getStaffPunctuality(timeIn) : null;
+        const pBadge =
+          pInfo && pInfo.code !== "unknown"
+            ? ` <span class="badge ${pInfo.badgeClass} ms-1" style="font-size: 0.72rem;">${pInfo.label}</span>`
+            : "";
+        document.getElementById("summaryPunchStatus").innerHTML =
+          `Completed ${outDisplay}${pBadge}`;
+        document.getElementById("summaryPunchStatus").className =
+          "text-primary fw-bold";
         if (totalHours) {
-          document.getElementById("summaryWorkedHours").innerText = `${totalHours} hrs`;
+          document.getElementById("summaryWorkedHours").innerText =
+            `${totalHours} hrs`;
         }
       }
 
@@ -1130,7 +1257,7 @@
       function showCustomPopup(type, title, message) {
         const modalEl = document.getElementById("statusAlertModal");
         if (!modalEl) {
-          alert(title + "\n\n" + message.replace(/<[^>]*>/g, ''));
+          alert(title + "\n\n" + message.replace(/<[^>]*>/g, ""));
           return;
         }
 
@@ -1141,15 +1268,18 @@
 
         if (iconEl) {
           if (type === "success") {
-            iconEl.innerHTML = '<i class="bi bi-check-circle-fill text-success"></i>';
+            iconEl.innerHTML =
+              '<i class="bi bi-check-circle-fill text-success"></i>';
             if (titleEl) titleEl.className = "fw-bold mb-2 text-success";
             if (btnEl) btnEl.style.backgroundColor = "#0563c1";
           } else if (type === "blocked") {
-            iconEl.innerHTML = '<i class="bi bi-x-circle-fill text-danger"></i>';
+            iconEl.innerHTML =
+              '<i class="bi bi-x-circle-fill text-danger"></i>';
             if (titleEl) titleEl.className = "fw-bold mb-2 text-danger";
             if (btnEl) btnEl.style.backgroundColor = "#e61e2b";
           } else {
-            iconEl.innerHTML = '<i class="bi bi-info-circle-fill text-primary"></i>';
+            iconEl.innerHTML =
+              '<i class="bi bi-info-circle-fill text-primary"></i>';
             if (titleEl) titleEl.className = "fw-bold mb-2 text-primary";
             if (btnEl) btnEl.style.backgroundColor = "#0563c1";
           }
@@ -1184,6 +1314,49 @@
         });
       }
 
+      function getStaffLocalTodayStr() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      }
+
+      function getStaffPunctuality(clockInTime) {
+        if (!clockInTime || !clockInTime.includes(":")) {
+          return {
+            code: "unknown",
+            label: "--",
+            badgeClass: "bg-light text-muted border",
+          };
+        }
+        const parts = clockInTime.split(":");
+        const mins = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+        if (mins <= 480) {
+          return {
+            code: "on_time",
+            label: "On Time",
+            badgeClass:
+              "bg-success-subtle text-success border border-success-subtle",
+          };
+        }
+        if (mins <= 495) {
+          return {
+            code: "acceptable",
+            label: "Acceptable",
+            badgeClass:
+              "bg-info-subtle text-info-emphasis border border-info-subtle",
+          };
+        }
+        const lateMins = mins - 480;
+        const hrs = Math.floor(lateMins / 60);
+        const remMins = lateMins % 60;
+        const lateStr = hrs > 0 ? `${hrs}h ${remMins}m` : `${remMins}m`;
+        return {
+          code: "late",
+          label: `Late (+${lateStr})`,
+          badgeClass:
+            "bg-danger-subtle text-danger border border-danger-subtle",
+        };
+      }
+
       function renderDbLogs(logs) {
         const desktopTbody = document.getElementById("desktopTableBody");
         const mobileContainer = document.getElementById("mobileCardsContainer");
@@ -1205,6 +1378,8 @@
           return;
         }
 
+        const todayStr = getStaffLocalTodayStr();
+
         const getOtBadge = (otHours, otStatus) => {
           const hours = parseFloat(otHours || 0);
           if (hours <= 0 && (!otStatus || otStatus === "none")) {
@@ -1219,49 +1394,89 @@
           return `<span class="badge bg-warning-subtle text-warning-emphasis border">${hours.toFixed(1)} hrs (Pending)</span>`;
         };
 
+        const buildRowMeta = (log) => {
+          const [y, m, d] = log.work_date.split("-");
+          const dateObj = new Date(y, m - 1, d);
+          const dayName = dateObj.toLocaleDateString("en-US", {
+            weekday: "long",
+          });
+          const formattedDate = `${d}/${m}/${y}`;
+          const hasOut =
+            log.clock_out_time !== null && log.clock_out_time !== "";
+          const missedOut = !hasOut && log.work_date < todayStr;
+          const timeIn = log.clock_in_time
+            ? log.clock_in_time.substring(0, 5)
+            : "--:--";
+          const timeOut = hasOut
+            ? log.clock_out_time.substring(0, 5)
+            : missedOut
+              ? '<span class="text-danger fw-semibold">Missed</span>'
+              : '<span class="text-primary small">On Duty</span>';
+          const punct = getStaffPunctuality(log.clock_in_time);
+          const workedDisplay = missedOut
+            ? '<span class="text-danger fw-bold">Incomplete</span>'
+            : `${log.work_hours || "0.0"} hrs`;
+          const otBadgeHtml = getOtBadge(log.ot_hours, log.ot_status);
+
+          let statusBadge = `<span class="badge ${log.status === "Office" ? "bg-success-subtle text-success border" : "bg-info-subtle text-dark border"}">${log.status}</span>`;
+          if (missedOut) {
+            statusBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Missed Clock-Out</span>`;
+          } else if (!hasOut) {
+            statusBadge = `<span class="badge bg-primary-subtle text-primary border">On Duty</span>`;
+          }
+
+          return {
+            dayName,
+            formattedDate,
+            timeIn,
+            timeOut,
+            punct,
+            workedDisplay,
+            otBadgeHtml,
+            statusBadge,
+          };
+        };
+
         const dashboardLogs = logs.slice(0, 7);
 
         dashboardLogs.forEach((log, index) => {
-          const [y, m, d] = log.work_date.split("-");
-          const dateObj = new Date(y, m - 1, d);
-          const dayName = dateObj.toLocaleDateString("en-US", { weekday: "long" });
-          const formattedDate = `${d}/${m}/${y}`;
-          const timeIn = log.clock_in_time ? log.clock_in_time.substring(0, 5) : "--:--";
-          const timeOut = log.clock_out_time ? log.clock_out_time.substring(0, 5) : "--:--";
-          const otBadgeHtml = getOtBadge(log.ot_hours, log.ot_status);
+          const m = buildRowMeta(log);
 
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td>${dayName}</td>
-            <td>${formattedDate}</td>
-            <td>${timeIn}</td>
-            <td>${timeOut}</td>
-            <td>${log.work_hours || "0.0"} hrs</td>
-            <td>${otBadgeHtml}</td>
-            <td><span class="badge ${log.status === "Office" ? "bg-success-subtle text-success border" : "bg-info-subtle text-dark border"}">${log.status}</span></td>
+            <td>${m.dayName}</td>
+            <td>${m.formattedDate}</td>
+            <td>
+              <div>${m.timeIn}</div>
+              <div><span class="badge ${m.punct.badgeClass}" style="font-size: 0.68rem;">${m.punct.label}</span></div>
+            </td>
+            <td>${m.timeOut}</td>
+            <td>${m.workedDisplay}</td>
+            <td>${m.otBadgeHtml}</td>
+            <td>${m.statusBadge}</td>
           `;
           desktopTbody.appendChild(tr);
 
           const card = document.createElement("div");
-          card.className = index === 0 ? "mb-3" : "";
+          card.className = "mb-3";
           card.innerHTML = `
-            <h6 class="fw-bold text-tnb-blue mb-2">${dayName}, ${formattedDate}</h6>
+            <h6 class="fw-bold text-tnb-blue mb-2">${m.dayName}, ${m.formattedDate}</h6>
             <div class="mobile-log-box small p-3 bg-white rounded-3 border">
               <div class="d-flex mb-1">
                 <span class="fw-bold text-dark" style="width: 140px;">Time In, Time Out</span>
-                <span>: ${timeIn} , ${timeOut}</span>
+                <span>: ${m.timeIn} <span class="badge ${m.punct.badgeClass} ms-1" style="font-size:0.68rem;">${m.punct.label}</span> , ${m.timeOut}</span>
               </div>
               <div class="d-flex mb-1">
                 <span class="fw-bold text-dark" style="width: 140px;">Worked Hours</span>
-                <span>: ${log.work_hours || "0.0"} hrs</span>
+                <span>: ${m.workedDisplay}</span>
               </div>
               <div class="d-flex mb-1">
                 <span class="fw-bold text-dark" style="width: 140px;">Overtime</span>
-                <span>: ${otBadgeHtml}</span>
+                <span>: ${m.otBadgeHtml}</span>
               </div>
               <div class="d-flex">
                 <span class="fw-bold text-dark" style="width: 140px;">Status</span>
-                <span>: ${log.status}</span>
+                <span>: ${m.statusBadge}</span>
               </div>
             </div>
           `;
@@ -1270,28 +1485,23 @@
 
         if (modalTbody) {
           logs.forEach((log) => {
-            const [y, m, d] = log.work_date.split("-");
-            const dateObj = new Date(y, m - 1, d);
-            const dayName = dateObj.toLocaleDateString("en-US", { weekday: "long" });
-            const formattedDate = `${d}/${m}/${y}`;
-            const timeIn = log.clock_in_time ? log.clock_in_time.substring(0, 5) : "--:--";
-            const timeOut = log.clock_out_time ? log.clock_out_time.substring(0, 5) : "--:--";
-            const otBadgeHtml = getOtBadge(log.ot_hours, log.ot_status);
-
+            const m = buildRowMeta(log);
             const tr = document.createElement("tr");
             tr.innerHTML = `
-              <td class="fw-bold">${dayName}</td>
-              <td>${formattedDate}</td>
-              <td>${timeIn}</td>
-              <td>${timeOut}</td>
-              <td>${log.work_hours || "0.0"} hrs</td>
-              <td>${otBadgeHtml}</td>
-              <td><span class="badge ${log.status === "Office" ? "bg-success-subtle text-success border" : "bg-info-subtle text-dark border"}">${log.status}</span></td>
+              <td class="fw-bold">${m.dayName}</td>
+              <td>${m.formattedDate}</td>
+              <td>${m.timeIn} <span class="badge ${m.punct.badgeClass} ms-1" style="font-size:0.68rem;">${m.punct.label}</span></td>
+              <td>${m.timeOut}</td>
+              <td>${m.workedDisplay}</td>
+              <td>${m.otBadgeHtml}</td>
+              <td>${m.statusBadge}</td>
             `;
             modalTbody.appendChild(tr);
           });
         }
       }
     </script>
+
+    <script src="notifications.js"></script>
   </body>
 </html>

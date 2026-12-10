@@ -428,9 +428,78 @@ try {
         $stmt->execute();
         $records = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
+        // Also fetch all active staff so Monthly Summary can include 0-day staff
+        $stmtStaff = $pdo->query("
+            SELECT staff_id, full_name, department, role
+            FROM users
+            WHERE status = 'active'
+            ORDER BY staff_id ASC
+        ");
+        $staffList = $stmtStaff->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
         echo json_encode([
-            "success" => true, 
-            "records" => $records
+            "success" => true,
+            "records" => $records,
+            "staff_list" => $staffList
+        ]);
+        exit;
+    }
+
+    // 9b. Admin fix missed clock-out time
+    if ($action === 'admin_fix_clockout') {
+        $record_id = intval($_POST['record_id'] ?? 0);
+        $clock_out_raw = trim($_POST['clock_out_time'] ?? '');
+        $clock_out_loc = trim($_POST['clock_out_location'] ?? '');
+
+        if (!$record_id || !$clock_out_raw) {
+            echo json_encode(["success" => false, "message" => "Record ID and clock-out time are required."]);
+            exit;
+        }
+
+        // Normalize HH:MM to HH:MM:SS
+        if (preg_match('/^\d{2}:\d{2}$/', $clock_out_raw)) {
+            $clock_out_time = $clock_out_raw . ':00';
+        } elseif (preg_match('/^\d{2}:\d{2}:\d{2}$/', $clock_out_raw)) {
+            $clock_out_time = $clock_out_raw;
+        } else {
+            echo json_encode(["success" => false, "message" => "Invalid clock-out time format."]);
+            exit;
+        }
+
+        $stmtRec = $pdo->prepare("SELECT id, work_date, clock_in_time, clock_in_location FROM attendance_records WHERE id = ? LIMIT 1");
+        $stmtRec->execute([$record_id]);
+        $rec = $stmtRec->fetch(PDO::FETCH_ASSOC);
+
+        if (!$rec) {
+            echo json_encode(["success" => false, "message" => "Attendance record not found."]);
+            exit;
+        }
+
+        $timeIn = strtotime($rec['work_date'] . ' ' . $rec['clock_in_time']);
+        $timeOut = strtotime($rec['work_date'] . ' ' . $clock_out_time);
+
+        if ($timeOut <= $timeIn) {
+            echo json_encode(["success" => false, "message" => "Clock-out time must be later than clock-in time (" . substr($rec['clock_in_time'], 0, 5) . ")."]);
+            exit;
+        }
+
+        $workedHours = round(($timeOut - $timeIn) / 3600, 2);
+        $finalLocation = $clock_out_loc !== '' ? $clock_out_loc : ($rec['clock_in_location'] ?: 'Main Office');
+        $finalStatus = (strtolower($finalLocation) === 'main office') ? 'Office' : 'Site';
+
+        $stmtUpd = $pdo->prepare("
+            UPDATE attendance_records
+            SET clock_out_time = ?, clock_out_location = ?, work_hours = ?, status = ?
+            WHERE id = ?
+        ");
+        $stmtUpd->execute([$clock_out_time, $finalLocation, $workedHours, $finalStatus, $record_id]);
+
+        echo json_encode([
+            "success" => true,
+            "message" => "Clock-out time updated to " . substr($clock_out_time, 0, 5) . " (" . number_format($workedHours, 2) . " hrs).",
+            "clock_out_time" => $clock_out_time,
+            "work_hours" => number_format($workedHours, 2, '.', ''),
+            "status" => $finalStatus
         ]);
         exit;
     }
