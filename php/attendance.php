@@ -72,7 +72,11 @@ try {
                     a.clock_in_time, 
                     a.clock_out_time, 
                     a.work_hours, 
-                    a.ot_hours, 
+                    CASE 
+                        WHEN c.status = 'approved' THEN COALESCE(c.ot_hours, a.ot_hours)
+                        WHEN c.status = 'rejected' THEN 0.00
+                        ELSE a.ot_hours
+                    END AS ot_hours, 
                     a.status,
                     c.status AS ot_status
                 FROM attendance_records a
@@ -132,12 +136,19 @@ try {
             exit;
         }
 
+        $preOtHours = 0.00;
+        $stmtPreOt = $pdo->prepare("SELECT ot_hours FROM overtime_claims WHERE staff_id = ? AND claim_date = ? AND status = 'approved' ORDER BY id DESC LIMIT 1");
+        $stmtPreOt->execute([$staff_id, $today]);
+        if ($rowPreOt = $stmtPreOt->fetch(PDO::FETCH_ASSOC)) {
+            $preOtHours = floatval($rowPreOt['ot_hours']);
+        }
+
         $stmtInsert = $pdo->prepare("
             INSERT INTO attendance_records 
-            (staff_id, work_date, clock_in_time, clock_in_lat, clock_in_lng, clock_in_location, status) 
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            (staff_id, work_date, clock_in_time, clock_in_lat, clock_in_lng, clock_in_location, ot_hours, status) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ");
-        $stmtInsert->execute([$staff_id, $today, $currentTime, $lat, $lng, $location, $status]);
+        $stmtInsert->execute([$staff_id, $today, $currentTime, $lat, $lng, $location, $preOtHours, $status]);
 
         echo json_encode([
             "success" => true,
@@ -402,7 +413,7 @@ try {
     }
 
     // 9. Get all staff attendance records
-    if ($action === 'get_admin_attendance'){
+    if ($action === 'get_admin_attendance') {
         $stmt = $pdo->prepare("
             SELECT
                 a.id,
@@ -419,10 +430,15 @@ try {
                 a.clock_out_lng,
                 a.clock_out_location,
                 a.work_hours,
-                a.ot_hours,
+                CASE
+                    WHEN c.status = 'approved' THEN COALESCE(c.ot_hours, a.ot_hours)
+                    WHEN c.status = 'rejected' THEN 0.00
+                    ELSE a.ot_hours
+                END AS ot_hours,
                 a.status AS punch_status
             FROM attendance_records a
             JOIN users u ON a.staff_id = u.staff_id
+            LEFT JOIN overtime_claims c ON a.staff_id = c.staff_id AND a.work_date = c.claim_date
             ORDER BY a.work_date DESC, a.clock_in_time DESC
         ");
         $stmt->execute();
