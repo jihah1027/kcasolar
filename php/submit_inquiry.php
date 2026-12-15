@@ -31,6 +31,19 @@ $attachment_name = null;
 $attachment_size = null;
 $attachment_path = null;
 
+$max_size = 10 * 1024 * 1024; // 10MB
+
+if (isset($_FILES['attachment']) && $_FILES['attachment']['error'] !== UPLOAD_ERR_NO_FILE) {
+    if (
+        $_FILES['attachment']['error'] === UPLOAD_ERR_INI_SIZE ||
+        $_FILES['attachment']['error'] === UPLOAD_ERR_FORM_SIZE ||
+        $_FILES['attachment']['size'] > $max_size
+    ) {
+        echo json_encode(["success" => false, "message" => "Attachment exceeds the 10MB limit. Please upload a smaller file."]);
+        exit;
+    }
+}
+
 if (isset($_FILES['attachment']) && $_FILES['attachment']['error'] === UPLOAD_ERR_OK) {
     // Upload directory: root/uploads/inquiries/
     $upload_dir = __DIR__ . '/../uploads/inquiries/';

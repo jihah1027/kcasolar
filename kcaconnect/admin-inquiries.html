@@ -435,6 +435,16 @@
                   <a
                     class="dropdown-item py-2 fw-semibold"
                     href="javascript:void(0)"
+                    onclick="setCategoryFilter('Job Application', 'Job Application')"
+                  >
+                    <span class="cat-dot me-2" style="background-color: #dc3545;"></span>
+                    Job Application
+                  </a>
+                </li>
+                <li>
+                  <a
+                    class="dropdown-item py-2 fw-semibold"
+                    href="javascript:void(0)"
                     onclick="
                       setCategoryFilter('Internship Query', 'Internship Query')
                     "
@@ -1202,6 +1212,8 @@
       }
 
       function getCategoryDot(category) {
+        if (category === "Job Application")
+          return '<span class="cat-dot" style="background-color: #dc3545;"></span>';
         if (category === "Internship Query")
           return '<span class="cat-dot cat-dot-internship"></span>';
         if (category === "Project Inquiry")

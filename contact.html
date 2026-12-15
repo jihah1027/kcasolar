@@ -430,11 +430,14 @@
                       class="form-select rounded-2 border shadow-none"
                       required
                     >
-                      <option value="" disabled selected>Select Category</option>
+                      <option value="" disabled selected>
+                        Select Category
+                      </option>
                       <option value="Project Inquiry">Project Inquiry</option>
                       <option value="Collaboration Proposal">
                         Collaboration Proposal
                       </option>
+                      <option value="Job Application">Job Application</option>
                       <option value="Internship Query">Internship Query</option>
                       <option value="General Question">General Question</option>
                     </select>
@@ -479,7 +482,10 @@
                       >
                         Choose File
                       </label>
-                      <span id="fileChosenLabel" class="text-muted small fw-semibold">
+                      <span
+                        id="fileChosenLabel"
+                        class="text-muted small fw-semibold"
+                      >
                         Pdf/Doc/Docx (Max 10MB)
                       </span>
                     </div>
@@ -534,62 +540,111 @@
         offset: 40,
       });
 
-      // 1. Show selected filename when user picks a file
+      // 1. Auto-select Job Application when arriving from Home hiring popup
+      (function () {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("category") === "job") {
+          const catSelect = document.querySelector('select[name="category"]');
+          const descBox = document.querySelector(
+            'textarea[name="description"]',
+          );
+          const attachTitle = document
+            .querySelector('label[for="attachFileInput"]')
+            ?.closest("div")?.previousElementSibling;
+
+          if (catSelect) catSelect.value = "Job Application";
+          if (descBox) {
+            descBox.placeholder =
+              "State the position you are applying for (Civil Engineer / Electrical Engineer / Account & Store Management Assistant) and a brief introduction...";
+          }
+          if (attachTitle) {
+            attachTitle.innerHTML =
+              'Attach Resume <span class="text-danger">*</span> (PDF/Doc/Docx)';
+          }
+
+          const formEl = document.getElementById("contactForm");
+          if (formEl) {
+            setTimeout(
+              () =>
+                formEl.scrollIntoView({ behavior: "smooth", block: "center" }),
+              300,
+            );
+          }
+        }
+      })();
+
+      // 2. Show selected filename & enforce 10MB limit
       const fileInput = document.getElementById("attachFileInput");
       const fileLabel = document.getElementById("fileChosenLabel");
+      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
       fileInput.addEventListener("change", function () {
         if (this.files && this.files.length > 0) {
           const file = this.files[0];
           const fileSizeMB = (file.size / (1024 * 1024)).toFixed(1);
+
+          if (file.size > MAX_FILE_SIZE) {
+            this.value = "";
+            fileLabel.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-exclamation-circle"></i> File too large (${fileSizeMB} MB). Max 10MB allowed.</span>`;
+            return;
+          }
+
           fileLabel.innerHTML = `<span class="text-primary fw-bold"><i class="bi bi-paperclip"></i> ${file.name} (${fileSizeMB} MB)</span>`;
         } else {
           fileLabel.textContent = "Pdf/Doc/Docx (Max 10MB)";
         }
       });
 
-      // 2. Submit form to MySQL database via PHP
-      document.getElementById("contactForm").addEventListener("submit", function (e) {
-        e.preventDefault();
+      // 3. Submit form to MySQL database via PHP
+      document
+        .getElementById("contactForm")
+        .addEventListener("submit", function (e) {
+          e.preventDefault();
 
-        const form = this;
-        const alertBox = document.getElementById("contactAlert");
-        const submitBtn = document.getElementById("btnSubmitInquiry");
+          const form = this;
+          const alertBox = document.getElementById("contactAlert");
+          const submitBtn = document.getElementById("btnSubmitInquiry");
 
-        // Clear previous alert & show loading state
-        alertBox.className = "alert d-none py-2 px-3 small fw-semibold text-center mb-3 rounded-2";
-        alertBox.textContent = "";
-        submitBtn.disabled = true;
-        submitBtn.textContent = "SUBMITTING...";
+          // Clear previous alert & show loading state
+          alertBox.className =
+            "alert d-none py-2 px-3 small fw-semibold text-center mb-3 rounded-2";
+          alertBox.textContent = "";
+          submitBtn.disabled = true;
+          submitBtn.textContent = "SUBMITTING...";
 
-        const formData = new FormData(form);
+          const formData = new FormData(form);
 
-        fetch("php/submit_inquiry.php", {
-          method: "POST",
-          body: formData,
-        })
-          .then((response) => response.json())
-          .then((data) => {
-            if (data.success) {
-              alertBox.className = "alert alert-success py-2 px-3 small fw-semibold text-center mb-3 rounded-2";
-              alertBox.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> ${data.message} <strong>Ref: ${data.code}</strong>`;
-              form.reset();
-              fileLabel.textContent = "Pdf/Doc/Docx (Max 10MB)";
-            } else {
-              alertBox.className = "alert alert-danger py-2 px-3 small fw-semibold text-center mb-3 rounded-2";
-              alertBox.textContent = data.message || "Failed to submit. Please try again.";
-            }
+          fetch("php/submit_inquiry.php", {
+            method: "POST",
+            body: formData,
           })
-          .catch((err) => {
-            console.error("Submission Error:", err);
-            alertBox.className = "alert alert-danger py-2 px-3 small fw-semibold text-center mb-3 rounded-2";
-            alertBox.textContent = "Unable to connect to the server. Please try again or call our office.";
-          })
-          .finally(() => {
-            submitBtn.disabled = false;
-            submitBtn.textContent = "SUBMIT";
-          });
-      });
+            .then((response) => response.json())
+            .then((data) => {
+              if (data.success) {
+                alertBox.className =
+                  "alert alert-success py-2 px-3 small fw-semibold text-center mb-3 rounded-2";
+                alertBox.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> ${data.message} <strong>Ref: ${data.code}</strong>`;
+                form.reset();
+                fileLabel.textContent = "Pdf/Doc/Docx (Max 10MB)";
+              } else {
+                alertBox.className =
+                  "alert alert-danger py-2 px-3 small fw-semibold text-center mb-3 rounded-2";
+                alertBox.textContent =
+                  data.message || "Failed to submit. Please try again.";
+              }
+            })
+            .catch((err) => {
+              console.error("Submission Error:", err);
+              alertBox.className =
+                "alert alert-danger py-2 px-3 small fw-semibold text-center mb-3 rounded-2";
+              alertBox.textContent =
+                "Unable to connect to the server. Please try again or call our office.";
+            })
+            .finally(() => {
+              submitBtn.disabled = false;
+              submitBtn.textContent = "SUBMIT";
+            });
+        });
     </script>
   </body>
 </html>
