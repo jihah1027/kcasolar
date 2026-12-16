@@ -297,7 +297,7 @@
           </h4>
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
           <!-- Apply Leave: Visible to regular Admins, hidden for Super Admin -->
           <button
             type="button"
@@ -306,6 +306,16 @@
             class="btn btn-kca-primary px-4 py-2 rounded-3 shadow-sm d-flex align-items-center gap-2 d-none"
           >
             <i class="bi bi-plus-circle-fill"></i> APPLY ADMIN LEAVE
+          </button>
+
+          <!-- Export Leave Excel Button -->
+          <button
+            type="button"
+            onclick="openExportLeaveModal()"
+            class="btn btn-export-csv rounded-pill px-3 py-2 shadow-sm"
+          >
+            <i class="bi bi-file-earmark-spreadsheet-fill"></i>
+            <span>Export Leave</span>
           </button>
 
           <!-- Refresh Button -->
@@ -1293,6 +1303,155 @@
         </div>
       </div>
     </div>
+
+    <!-- EXPORT LEAVE EXCEL (.XLSX) MODAL -->
+    <div
+      class="modal fade"
+      id="exportLeaveModal"
+      tabindex="-1"
+      aria-labelledby="exportLeaveModalLabel"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-dialog-centered" style="max-width: 500px">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+          <div
+            class="modal-header border-0 py-3 px-4 text-white"
+            style="background: linear-gradient(90deg, #002b5c, #0563c1)"
+          >
+            <h6 class="modal-title fw-bold mb-0" id="exportLeaveModalLabel">
+              <i class="bi bi-file-earmark-spreadsheet-fill me-2"></i>EXPORT
+              LEAVE REPORT
+            </h6>
+            <button
+              type="button"
+              class="btn-close btn-close-white shadow-none"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+
+          <form
+            id="exportLeaveForm"
+            onsubmit="generateAndDownloadLeaveXLSX(event)"
+          >
+            <div class="modal-body p-4">
+              <!-- Report Type -->
+              <div class="mb-3">
+                <label class="form-label small fw-bold text-tnb-blue"
+                  >Report Type</label
+                >
+                <select
+                  id="exportLeaveReportType"
+                  class="form-select rounded-2 shadow-none"
+                  onchange="toggleLeaveExportFields()"
+                >
+                  <option value="applications" selected>
+                    Leave Applications Log
+                  </option>
+                  <option value="balances">
+                    Staff Leave Balances & Quotas
+                  </option>
+                </select>
+              </div>
+
+              <!-- Select Staff -->
+              <div class="mb-3">
+                <label class="form-label small fw-bold text-tnb-blue"
+                  >Select Staff</label
+                >
+                <div class="position-relative mb-2">
+                  <input
+                    type="text"
+                    id="exportLeaveStaffSearch"
+                    class="form-control form-control-sm rounded-2 ps-4 shadow-none"
+                    placeholder="Type staff name or ID to filter..."
+                    oninput="filterExportLeaveStaffList()"
+                  />
+                  <i
+                    class="bi bi-search position-absolute start-0 top-50 translate-middle-y ps-2 text-muted small"
+                  ></i>
+                </div>
+                <select
+                  id="exportLeaveStaff"
+                  class="form-select rounded-2 shadow-none"
+                >
+                  <option value="all">All Staff</option>
+                </select>
+                <div
+                  id="exportLeaveStaffHint"
+                  class="form-text small text-muted mt-1"
+                ></div>
+              </div>
+
+              <!-- Filters for Applications Mode -->
+              <div id="exportLeaveAppFilters">
+                <div class="mb-3">
+                  <label class="form-label small fw-bold text-tnb-blue"
+                    >Month</label
+                  >
+                  <input
+                    type="month"
+                    id="exportLeaveMonth"
+                    class="form-control rounded-2 shadow-none"
+                  />
+                </div>
+
+                <div class="row g-2 mb-1">
+                  <div class="col-6">
+                    <label class="form-label small fw-bold text-tnb-blue"
+                      >Leave Type</label
+                    >
+                    <select
+                      id="exportLeaveTypeFilter"
+                      class="form-select rounded-2 shadow-none"
+                    >
+                      <option value="all" selected>All Types</option>
+                      <option value="annual">Annual Leave (AL)</option>
+                      <option value="mc">Medical Leave (MC)</option>
+                      <option value="emergency">Emergency Leave (EL)</option>
+                      <option value="unpaid">Unpaid Leave</option>
+                    </select>
+                  </div>
+                  <div class="col-6">
+                    <label class="form-label small fw-bold text-tnb-blue"
+                      >Status</label
+                    >
+                    <select
+                      id="exportLeaveStatusFilter"
+                      class="form-select rounded-2 shadow-none"
+                    >
+                      <option value="approved" selected>Approved Only</option>
+                      <option value="all">All Statuses</option>
+                      <option value="pending">Pending Only</option>
+                      <option value="rejected">Rejected Only</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="modal-footer border-0 bg-light px-4 py-3">
+              <button
+                type="button"
+                class="btn btn-light border rounded-pill px-4 fw-semibold"
+                data-bs-dismiss="modal"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="btn btn-export-csv rounded-pill px-4"
+              >
+                <i class="bi bi-download me-1"></i>Download
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Styled Excel (.xlsx) Library -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
@@ -2335,6 +2494,7 @@
         "fullLeaveModal",
         "deleteLeaveModal",
         "statusAlertModal",
+        "exportLeaveModal",
       ].forEach((modalId) => {
         const el = document.getElementById(modalId);
         if (el) {
@@ -2354,6 +2514,577 @@
         const parts = dateStr.split("-");
         if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
         return dateStr;
+      }
+
+      // 12. Excel (.xlsx) Leave Exporter
+      let exportLeaveStaffList = [];
+
+      function toggleLeaveExportFields() {
+        const reportType = document.getElementById(
+          "exportLeaveReportType",
+        ).value;
+        const appFilters = document.getElementById("exportLeaveAppFilters");
+        if (appFilters) {
+          appFilters.classList.toggle("d-none", reportType === "balances");
+        }
+      }
+
+      function filterExportLeaveStaffList() {
+        const query = (
+          document.getElementById("exportLeaveStaffSearch")?.value || ""
+        )
+          .toLowerCase()
+          .trim();
+        const staffSelect = document.getElementById("exportLeaveStaff");
+        const hintEl = document.getElementById("exportLeaveStaffHint");
+
+        const matches = query
+          ? exportLeaveStaffList.filter(
+              (s) =>
+                s.id.toLowerCase().includes(query) ||
+                s.name.toLowerCase().includes(query),
+            )
+          : exportLeaveStaffList;
+
+        if (matches.length === 0) {
+          staffSelect.innerHTML =
+            '<option value="" disabled selected>No matching staff found</option>';
+          if (hintEl) hintEl.textContent = "Clear search to select All Staff.";
+          return;
+        }
+
+        staffSelect.innerHTML = '<option value="all">All Staff</option>';
+        matches.forEach((s) => {
+          staffSelect.innerHTML += `<option value="${s.id}">${s.id} — ${s.name}</option>`;
+        });
+
+        if (query && matches.length === 1) {
+          staffSelect.value = matches[0].id;
+          if (hintEl)
+            hintEl.textContent = `Auto-selected ${matches[0].id}. Clear search to export All Staff.`;
+        } else if (query) {
+          if (hintEl)
+            hintEl.textContent = `Found ${matches.length} matching staff. Pick one from the dropdown.`;
+        } else {
+          if (hintEl) hintEl.textContent = "";
+        }
+      }
+
+      function openExportLeaveModal() {
+        const staffMap = new Map();
+        masterRoster.forEach((u) => {
+          if (u.staff_id) {
+            staffMap.set(u.staff_id, {
+              id: u.staff_id,
+              name: u.staff_name || "Employee",
+            });
+          }
+        });
+        realApplications.forEach((a) => {
+          if (a.staff_id && !staffMap.has(a.staff_id)) {
+            staffMap.set(a.staff_id, {
+              id: a.staff_id,
+              name: a.staff_name || "Employee",
+            });
+          }
+        });
+
+        exportLeaveStaffList = Array.from(staffMap.values()).sort((a, b) =>
+          a.id.localeCompare(b.id),
+        );
+
+        const activeSearch = (
+          document.getElementById("leaveSearchInput")?.value || ""
+        ).trim();
+        const modalSearch = document.getElementById("exportLeaveStaffSearch");
+        const hasStaffMatch =
+          activeSearch &&
+          exportLeaveStaffList.some(
+            (s) =>
+              s.id.toLowerCase().includes(activeSearch.toLowerCase()) ||
+              s.name.toLowerCase().includes(activeSearch.toLowerCase()),
+          );
+
+        if (modalSearch) {
+          modalSearch.value = hasStaffMatch ? activeSearch : "";
+        }
+        filterExportLeaveStaffList();
+
+        const now = new Date();
+        const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        document.getElementById("exportLeaveMonth").value = ym;
+
+        toggleLeaveExportFields();
+        new bootstrap.Modal(document.getElementById("exportLeaveModal")).show();
+      }
+
+      function generateAndDownloadLeaveXLSX(e) {
+        e.preventDefault();
+        const staffFilter = document.getElementById("exportLeaveStaff").value;
+        if (!staffFilter) return;
+
+        if (typeof XLSX === "undefined") {
+          showCustomPopup(
+            "blocked",
+            "Library Not Loaded",
+            "Excel (.xlsx) export library failed to load. Please refresh and try again.",
+          );
+          return;
+        }
+
+        const reportType = document.getElementById(
+          "exportLeaveReportType",
+        ).value;
+        const cleanText = (v) =>
+          String(v ?? "")
+            .replace(/\r?\n|\r/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+        const thinBorder = {
+          top: { style: "thin", color: { rgb: "CBD5E1" } },
+          bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+          left: { style: "thin", color: { rgb: "CBD5E1" } },
+          right: { style: "thin", color: { rgb: "CBD5E1" } },
+        };
+        const subtotalBorder = {
+          top: { style: "thin", color: { rgb: "94A3B8" } },
+          bottom: { style: "thin", color: { rgb: "94A3B8" } },
+          left: { style: "thin", color: { rgb: "CBD5E1" } },
+          right: { style: "thin", color: { rgb: "CBD5E1" } },
+        };
+        const totalBorder = {
+          top: { style: "thin", color: { rgb: "94A3B8" } },
+          bottom: { style: "medium", color: { rgb: "64748B" } },
+          left: { style: "thin", color: { rgb: "94A3B8" } },
+          right: { style: "thin", color: { rgb: "94A3B8" } },
+        };
+
+        const staffTag = staffFilter === "all" ? "AllStaff" : staffFilter;
+
+        // BALANCES & QUOTAS
+        if (reportType === "balances") {
+          const rows = masterRoster
+            .filter((u) => staffFilter === "all" || u.staff_id === staffFilter)
+            .sort((a, b) =>
+              String(a.staff_id || "").localeCompare(String(b.staff_id || "")),
+            );
+
+          if (rows.length === 0) {
+            bootstrap.Modal.getInstance(
+              document.getElementById("exportLeaveModal"),
+            )?.hide();
+            showCustomPopup(
+              "info",
+              "No Records Found",
+              "No staff leave quota records match the selected filter.",
+            );
+            return;
+          }
+
+          const headers = [
+            "Staff ID",
+            "Staff Name",
+            "Department",
+            "Role",
+            "AL Quota",
+            "AL Used",
+            "AL Left",
+            "MC Quota",
+            "MC Used",
+            "MC Left",
+            "EL Quota",
+            "EL Used",
+            "EL Left",
+            "Unpaid Taken",
+          ];
+
+          const aoa = [headers];
+          let totAlQ = 0,
+            totAlU = 0,
+            totAlL = 0,
+            totMcQ = 0,
+            totMcU = 0,
+            totMcL = 0,
+            totElQ = 0,
+            totElU = 0,
+            totElL = 0,
+            totUnpaid = 0;
+
+          rows.forEach((u) => {
+            const alQ = parseFloat(u.annual_total || 0);
+            const alU = parseFloat(u.annual_used || 0);
+            const alL = Math.max(0, alQ - alU);
+
+            const mcQ = parseFloat(u.mc_total || 14);
+            const mcU = parseFloat(u.mc_used || 0);
+            const mcL = Math.max(0, mcQ - mcU);
+
+            const elQ = parseFloat(u.emergency_total || 3);
+            const elU = parseFloat(u.emergency_used || 0);
+            const elL = Math.max(0, elQ - elU);
+
+            const unpaid = parseFloat(u.unpaid_taken || 0);
+
+            totAlQ += alQ;
+            totAlU += alU;
+            totAlL += alL;
+            totMcQ += mcQ;
+            totMcU += mcU;
+            totMcL += mcL;
+            totElQ += elQ;
+            totElU += elU;
+            totElL += elL;
+            totUnpaid += unpaid;
+
+            aoa.push([
+              cleanText(u.staff_id),
+              cleanText(u.staff_name || "Employee"),
+              cleanText(u.department || "Operations"),
+              cleanText((u.applicant_role || "STAFF").toUpperCase()),
+              Number(alQ.toFixed(1)),
+              Number(alU.toFixed(1)),
+              Number(alL.toFixed(1)),
+              Number(mcQ.toFixed(1)),
+              Number(mcU.toFixed(1)),
+              Number(mcL.toFixed(1)),
+              Number(elQ.toFixed(1)),
+              Number(elU.toFixed(1)),
+              Number(elL.toFixed(1)),
+              Number(unpaid.toFixed(1)),
+            ]);
+          });
+
+          aoa.push([
+            "",
+            "",
+            "",
+            staffFilter === "all" ? "GRAND TOTAL" : "TOTAL",
+            Number(totAlQ.toFixed(1)),
+            Number(totAlU.toFixed(1)),
+            Number(totAlL.toFixed(1)),
+            Number(totMcQ.toFixed(1)),
+            Number(totMcU.toFixed(1)),
+            Number(totMcL.toFixed(1)),
+            Number(totElQ.toFixed(1)),
+            Number(totElU.toFixed(1)),
+            Number(totElL.toFixed(1)),
+            Number(totUnpaid.toFixed(1)),
+          ]);
+
+          const ws = XLSX.utils.aoa_to_sheet(aoa);
+          const lastRowIdx = aoa.length - 1;
+
+          for (let r = 0; r <= lastRowIdx; r++) {
+            for (let c = 0; c < headers.length; c++) {
+              const addr = XLSX.utils.encode_cell({ r, c });
+              if (!ws[addr]) continue;
+
+              const isHeader = r === 0;
+              const isTotal = r === lastRowIdx;
+              const isNumericCol = c >= 4;
+
+              if (isNumericCol && typeof ws[addr].v === "number") {
+                ws[addr].z = "0.0";
+              }
+
+              ws[addr].s = {
+                font: {
+                  name: "Calibri",
+                  sz: 11,
+                  bold:
+                    isHeader ||
+                    isTotal ||
+                    c === 0 ||
+                    c === 6 ||
+                    c === 9 ||
+                    c === 12,
+                  color: { rgb: isHeader ? "FFFFFF" : "0F172A" },
+                },
+                fill: isHeader
+                  ? { fgColor: { rgb: "1E3A5F" } }
+                  : isTotal
+                    ? { fgColor: { rgb: "E2E8F0" } }
+                    : r % 2 === 0
+                      ? { fgColor: { rgb: "F8FAFC" } }
+                      : undefined,
+                alignment: {
+                  horizontal: isNumericCol ? "right" : "left",
+                  vertical: "center",
+                },
+                border: isTotal ? totalBorder : thinBorder,
+              };
+            }
+          }
+
+          ws["!cols"] = [
+            { wch: 12 },
+            { wch: 24 },
+            { wch: 18 },
+            { wch: 12 },
+            { wch: 10 },
+            { wch: 10 },
+            { wch: 10 },
+            { wch: 10 },
+            { wch: 10 },
+            { wch: 10 },
+            { wch: 10 },
+            { wch: 10 },
+            { wch: 10 },
+            { wch: 13 },
+          ];
+          ws["!rows"] = aoa.map((_, idx) => ({
+            hpt: idx === 0 ? 24 : idx === lastRowIdx ? 22 : 20,
+          }));
+
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, "Leave Balances");
+          XLSX.writeFile(
+            wb,
+            `KCA_Leave_Balances_${staffTag}_${activeYear}.xlsx`,
+          );
+
+          bootstrap.Modal.getInstance(
+            document.getElementById("exportLeaveModal"),
+          )?.hide();
+          return;
+        }
+
+        // LEAVE APPLICATIONS LOG EXPORT
+        const monthFilter = document.getElementById("exportLeaveMonth").value;
+        const typeFilter = document.getElementById(
+          "exportLeaveTypeFilter",
+        ).value;
+        const statusFilter = document.getElementById(
+          "exportLeaveStatusFilter",
+        ).value;
+
+        const filtered = realApplications.filter((a) => {
+          if (staffFilter !== "all" && a.staff_id !== staffFilter) return false;
+          if (typeFilter !== "all" && a.leave_type !== typeFilter) return false;
+          if (statusFilter !== "all" && a.status !== statusFilter) return false;
+          if (monthFilter) {
+            const matchStart = (a.start_date || "").startsWith(monthFilter);
+            const matchEnd = (a.end_date || "").startsWith(monthFilter);
+            if (!matchStart && !matchEnd) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          bootstrap.Modal.getInstance(
+            document.getElementById("exportLeaveModal"),
+          )?.hide();
+          showCustomPopup(
+            "info",
+            "No Matching Records",
+            "No leave applications match the selected filters.",
+          );
+          return;
+        }
+
+        const headers = [
+          "Application Code",
+          "Staff ID",
+          "Staff Name",
+          "Department",
+          "Leave Type",
+          "Start Date",
+          "End Date",
+          "Days",
+          "Deducted From",
+          "Reason",
+          "Status",
+          "Reviewed By",
+          "Management Remarks",
+        ];
+
+        const makeAppRow = (a) => {
+          const daysNum = parseFloat(a.total_days || 0);
+          return {
+            daysNum,
+            cells: [
+              cleanText(a.application_code || "--"),
+              cleanText(a.staff_id),
+              cleanText(a.staff_name || "Employee"),
+              cleanText(a.department || "Operations"),
+              cleanText((a.leave_type || "").toUpperCase()),
+              formatDate(a.start_date),
+              formatDate(a.end_date),
+              Number(daysNum.toFixed(1)),
+              cleanText(a.deducted_from ? a.deducted_from.toUpperCase() : "--"),
+              cleanText(a.reason || ""),
+              cleanText((a.status || "").toUpperCase()),
+              cleanText(a.reviewer_name || a.reviewed_by || "--"),
+              cleanText(a.admin_reply || ""),
+            ],
+          };
+        };
+
+        const aoa = [headers];
+        const subtotalRowIndices = new Set();
+        let grandDays = 0;
+
+        if (staffFilter === "all") {
+          const grouped = new Map();
+          filtered.forEach((a) => {
+            const sid = cleanText(a.staff_id || "UNKNOWN");
+            if (!grouped.has(sid)) {
+              grouped.set(sid, {
+                staffId: sid,
+                staffName: cleanText(a.staff_name || "Employee"),
+                department: cleanText(a.department || "Operations"),
+                apps: [],
+              });
+            }
+            grouped.get(sid).apps.push(a);
+          });
+
+          const sortedGroups = Array.from(grouped.values()).sort((a, b) =>
+            a.staffId.localeCompare(b.staffId),
+          );
+
+          sortedGroups.forEach((grp) => {
+            grp.apps.sort((a, b) =>
+              String(a.start_date || "").localeCompare(
+                String(b.start_date || ""),
+              ),
+            );
+
+            let staffDays = 0;
+            grp.apps.forEach((a) => {
+              const item = makeAppRow(a);
+              staffDays += item.daysNum;
+              aoa.push(item.cells);
+            });
+
+            grandDays += staffDays;
+            aoa.push([
+              "",
+              grp.staffId,
+              grp.staffName,
+              grp.department,
+              "",
+              "",
+              `SUBTOTAL (${grp.staffId})`,
+              Number(staffDays.toFixed(1)),
+              "",
+              "",
+              "",
+              "",
+              "",
+            ]);
+            subtotalRowIndices.add(aoa.length - 1);
+          });
+        } else {
+          const sortedApps = [...filtered].sort((a, b) =>
+            String(a.start_date || "").localeCompare(
+              String(b.start_date || ""),
+            ),
+          );
+          sortedApps.forEach((a) => {
+            const item = makeAppRow(a);
+            grandDays += item.daysNum;
+            aoa.push(item.cells);
+          });
+        }
+
+        aoa.push([
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          staffFilter === "all" ? "GRAND TOTAL" : "TOTAL",
+          Number(grandDays.toFixed(1)),
+          "",
+          "",
+          "",
+          "",
+          "",
+        ]);
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        const lastRowIdx = aoa.length - 1;
+
+        for (let r = 0; r <= lastRowIdx; r++) {
+          for (let c = 0; c < headers.length; c++) {
+            const addr = XLSX.utils.encode_cell({ r, c });
+            if (!ws[addr]) continue;
+
+            const isHeader = r === 0;
+            const isSubtotal = subtotalRowIndices.has(r);
+            const isGrandTotal = r === lastRowIdx;
+            const isNumericCol = c === 7;
+
+            if (isNumericCol && typeof ws[addr].v === "number") {
+              ws[addr].z = "0.0";
+            }
+
+            ws[addr].s = {
+              font: {
+                name: "Calibri",
+                sz: 11,
+                bold:
+                  isHeader || isSubtotal || isGrandTotal || c === 0 || c === 7,
+                color: { rgb: isHeader ? "FFFFFF" : "0F172A" },
+              },
+              fill: isHeader
+                ? { fgColor: { rgb: "1E3A5F" } }
+                : isGrandTotal
+                  ? { fgColor: { rgb: "E2E8F0" } }
+                  : isSubtotal
+                    ? { fgColor: { rgb: "F1F5F9" } }
+                    : r % 2 === 0
+                      ? { fgColor: { rgb: "F8FAFC" } }
+                      : undefined,
+              alignment: {
+                horizontal: isNumericCol ? "right" : "left",
+                vertical: "center",
+                wrapText:
+                  !isNumericCol &&
+                  (c === 9 || c === 12) &&
+                  !isSubtotal &&
+                  !isGrandTotal,
+              },
+              border: isGrandTotal
+                ? totalBorder
+                : isSubtotal
+                  ? subtotalBorder
+                  : thinBorder,
+            };
+          }
+        }
+
+        ws["!cols"] = [
+          { wch: 16 },
+          { wch: 12 },
+          { wch: 24 },
+          { wch: 18 },
+          { wch: 13 },
+          { wch: 13 },
+          { wch: 18 },
+          { wch: 10 },
+          { wch: 15 },
+          { wch: 28 },
+          { wch: 13 },
+          { wch: 24 },
+          { wch: 28 },
+        ];
+        ws["!rows"] = aoa.map((_, idx) => ({
+          hpt: idx === 0 ? 24 : idx === lastRowIdx ? 22 : 20,
+        }));
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Leave Applications");
+
+        const monthTag = monthFilter || "AllDates";
+        XLSX.writeFile(wb, `KCA_Leave_${staffTag}_${monthTag}.xlsx`);
+
+        bootstrap.Modal.getInstance(
+          document.getElementById("exportLeaveModal"),
+        )?.hide();
       }
     </script>
 
