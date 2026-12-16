@@ -294,6 +294,16 @@
             <span>Request OT</span>
           </button>
 
+          <!-- Export OT Button -->
+          <button
+            type="button"
+            onclick="openExportOtModal()"
+            class="btn btn-export-csv rounded-pill px-3 py-2 shadow-sm"
+          >
+            <i class="bi bi-file-earmark-spreadsheet-fill"></i>
+            <span>Export OT</span>
+          </button>
+
           <!-- Modern Refresh Button -->
           <button
             type="button"
@@ -335,7 +345,7 @@
               onclick="setQueueFilter('pending')"
               class="dispatch-pill-btn active-all"
             >
-              Pending Claims (<span id="countPending">0</span>)
+              Pending OT (<span id="countPending">0</span>)
             </button>
             <button
               type="button"
@@ -343,7 +353,7 @@
               onclick="setQueueFilter('approved')"
               class="dispatch-pill-btn"
             >
-              Approved Claims (<span id="countApproved">0</span>)
+              Approved OT (<span id="countApproved">0</span>)
             </button>
             <button
               type="button"
@@ -351,7 +361,7 @@
               onclick="setQueueFilter('rejected')"
               class="dispatch-pill-btn"
             >
-              Rejected Claims (<span id="countRejected">0</span>)
+              Rejected OT (<span id="countRejected">0</span>)
             </button>
           </div>
 
@@ -627,6 +637,20 @@
                 </div>
               </div>
 
+              <div class="mb-3">
+                <label class="form-label small fw-bold text-dark mb-1"
+                  >Decision<span class="text-danger">*</span></label
+                >
+                <select
+                  id="adjustDecisionStatus"
+                  class="form-select rounded-2 border shadow-none small fw-bold"
+                  onchange="toggleAdjustHoursField()"
+                >
+                  <option value="approved">Approved (Billable OT)</option>
+                  <option value="rejected">Rejected (0.00 hrs)</option>
+                </select>
+              </div>
+
               <div class="row g-2 mb-3">
                 <div class="col-6">
                   <label class="form-label small fw-bold text-dark mb-1"
@@ -645,7 +669,7 @@
                   >
                   <input
                     type="number"
-                    step="0.1"
+                    step="0.25"
                     min="0"
                     max="24"
                     id="adjustApprovedHours"
@@ -910,6 +934,109 @@
       </div>
     </div>
 
+    <!-- EXPORT OT CSV MODAL -->
+    <div
+      class="modal fade"
+      id="exportOtModal"
+      tabindex="-1"
+      aria-labelledby="exportOtModalLabel"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow-lg overflow-hidden">
+          <div
+            class="modal-header border-0 py-3 px-4 text-white"
+            style="background: linear-gradient(90deg, #002b5c, #0563c1)"
+          >
+            <h6 class="modal-title fw-bold mb-0" id="exportOtModalLabel">
+              <i class="bi bi-file-earmark-spreadsheet-fill me-2"></i>EXPORT
+              OVERTIME CLAIMS (.CSV)
+            </h6>
+            <button
+              type="button"
+              class="btn-close btn-close-white shadow-none"
+              data-bs-dismiss="modal"
+            ></button>
+          </div>
+          <form onsubmit="generateOtCSV(event)">
+            <div class="modal-body p-4">
+              <div class="mb-3">
+                <label class="form-label small fw-bold text-tnb-blue"
+                  >Select Staff</label
+                >
+                <div class="position-relative mb-2">
+                  <input
+                    type="text"
+                    id="exportOtStaffSearch"
+                    class="form-control form-control-sm rounded-2 ps-4 shadow-none"
+                    placeholder="Type staff name or ID to filter..."
+                    oninput="filterExportOtStaffList()"
+                  />
+                  <i
+                    class="bi bi-search position-absolute start-0 top-50 translate-middle-y ps-2 text-muted small"
+                  ></i>
+                </div>
+                <select
+                  id="exportOtStaff"
+                  class="form-select rounded-2 shadow-none"
+                >
+                  <option value="all">All Staff</option>
+                </select>
+                <div
+                  id="exportOtStaffHint"
+                  class="form-text small text-muted mt-1"
+                ></div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-bold text-tnb-blue"
+                  >Month (Leave blank for all dates)</label
+                >
+                <input
+                  type="month"
+                  id="exportOtMonth"
+                  class="form-control rounded-2 shadow-none"
+                />
+              </div>
+              <div class="mb-1">
+                <label class="form-label small fw-bold text-tnb-blue"
+                  >Claim Status</label
+                >
+                <select
+                  id="exportOtStatus"
+                  class="form-select rounded-2 shadow-none"
+                >
+                  <option value="approved" selected>
+                    Approved Only (Payroll)
+                  </option>
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending Only</option>
+                  <option value="rejected">Rejected Only</option>
+                </select>
+              </div>
+            </div>
+            <div class="modal-footer border-0 bg-light px-4 py-3">
+              <button
+                type="button"
+                class="btn btn-light border rounded-pill px-4 fw-semibold"
+                data-bs-dismiss="modal"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="btn btn-export-csv rounded-pill px-4"
+              >
+                <i class="bi bi-download me-1"></i>Download CSV
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Styled Excel (.xlsx) Library -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -1045,6 +1172,214 @@
         });
       }
 
+      function evaluateOtVariance(item) {
+        const requestedHrs = parseFloat(
+          item.requested_hours || item.ot_hours || 0,
+        );
+        const [y, m, d] = (item.claim_date || "").split("-").map(Number);
+        const dow = y && m && d ? new Date(y, m - 1, d).getDay() : 1; // 0=Sun, 6=Sat
+
+        const isSunday = dow === 0;
+        const isSaturday = dow === 6;
+        const dept = String(item.claimer_department || "").toLowerCase();
+        const sid = String(item.staff_id || "").toUpperCase();
+        const isTechSat =
+          isSaturday && (dept.includes("technical") || sid === "KCA-036");
+
+        const shiftEndMins = isSaturday
+          ? isTechSat
+            ? 13 * 60
+            : 12 * 60
+          : 17 * 60;
+        const shiftEndLabel = isSaturday
+          ? isTechSat
+            ? "13:00"
+            : "12:00"
+          : "17:00";
+        const dayTag = isSunday
+          ? "Sunday OT"
+          : isSaturday
+            ? isTechSat
+              ? "Sat Tech (13:00)"
+              : "Sat Ops/Sup (12:00)"
+            : "Mon–Fri (17:00)";
+
+        const toMins = (t) => {
+          if (!t) return null;
+          const parts = String(t).split(":");
+          return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+        };
+        const fmtDiff = (mins) => {
+          const abs = Math.abs(Math.round(mins));
+          const h = Math.floor(abs / 60);
+          const mm = abs % 60;
+          if (h > 0 && mm > 0) return `${h}h ${mm}m`;
+          if (h > 0) return `${h}h`;
+          return `${mm}m`;
+        };
+        const roundQuarter = (hrs) => Math.max(0, Math.round(hrs * 4) / 4);
+
+        const inMins = toMins(item.clock_in_time);
+        const outMinsRaw = toMins(item.clock_out_time);
+
+        if (inMins === null && outMinsRaw === null) {
+          return {
+            code: "no_punch",
+            dayTag,
+            badgeClass: "bg-danger-subtle text-danger border-danger-subtle",
+            bannerClass: "border-danger bg-danger-subtle bg-opacity-25",
+            titleClass: "text-danger",
+            icon: "bi-exclamation-octagon-fill",
+            label: "No punch record found",
+            detail: "No clock-in or clock-out record exists for this date.",
+            suggestedHours: requestedHrs,
+            actualOtHours: null,
+          };
+        }
+
+        if (outMinsRaw === null) {
+          return {
+            code: "pending_out",
+            dayTag,
+            badgeClass: "bg-secondary-subtle text-secondary border",
+            bannerClass: "border-secondary bg-light",
+            titleClass: "text-secondary",
+            icon: "bi-hourglass-split",
+            label: "Not clocked out yet",
+            detail: `Clocked in at ${item.clock_in_time.substring(0, 5)}. Waiting for physical clock-out.`,
+            suggestedHours: requestedHrs,
+            actualOtHours: null,
+          };
+        }
+
+        // Sunday Rest Day: compare claimed hours against total worked duration
+        if (isSunday) {
+          const workedMins =
+            inMins !== null
+              ? outMinsRaw >= inMins
+                ? outMinsRaw - inMins
+                : outMinsRaw + 1440 - inMins
+              : Math.round(parseFloat(item.work_hours || 0) * 60);
+          const actualHrs = workedMins / 60;
+          const diffMins = workedMins - Math.round(requestedHrs * 60);
+
+          if (Math.abs(diffMins) <= 10) {
+            return {
+              code: "on_time",
+              dayTag,
+              badgeClass:
+                "bg-success-subtle text-success border-success-subtle",
+              bannerClass: "border-success bg-success-subtle bg-opacity-25",
+              titleClass: "text-success",
+              icon: "bi-check-circle-fill",
+              label: `Verified · ${actualHrs.toFixed(2)}h worked`,
+              detail: `Sunday OT verified (${item.clock_in_time?.substring(0, 5) || "--"} → ${item.clock_out_time.substring(0, 5)}).`,
+              suggestedHours: requestedHrs,
+              actualOtHours: actualHrs,
+            };
+          }
+          if (diffMins > 10) {
+            return {
+              code: "worked_past",
+              dayTag,
+              badgeClass:
+                "bg-primary-subtle text-primary border-primary-subtle",
+              bannerClass: "border-primary bg-primary-subtle bg-opacity-25",
+              titleClass: "text-primary",
+              icon: "bi-clock-history",
+              label: `Worked past (+${fmtDiff(diffMins)})`,
+              detail: `Worked ${actualHrs.toFixed(2)} hrs on Sunday (+${fmtDiff(diffMins)} past claimed ${requestedHrs.toFixed(2)} hrs).`,
+              suggestedHours: requestedHrs,
+              actualOtHours: actualHrs,
+            };
+          }
+          return {
+            code: "early",
+            dayTag,
+            badgeClass:
+              "bg-warning-subtle text-warning-emphasis border-warning-subtle",
+            bannerClass: "border-warning bg-warning-subtle bg-opacity-25",
+            titleClass: "text-warning-emphasis",
+            icon: "bi-exclamation-triangle-fill",
+            label: `Finished early (-${fmtDiff(-diffMins)})`,
+            detail: `Worked ${actualHrs.toFixed(2)} hrs on Sunday (${fmtDiff(-diffMins)} less than claimed ${requestedHrs.toFixed(2)} hrs).`,
+            suggestedHours: roundQuarter(actualHrs),
+            actualOtHours: actualHrs,
+          };
+        }
+
+        // Mon–Fri (17:00) & Saturday (12:00)
+        const outMins = outMinsRaw < 360 ? outMinsRaw + 1440 : outMinsRaw;
+        const actualOtMins = outMins - shiftEndMins;
+        const expectedOutMins = shiftEndMins + Math.round(requestedHrs * 60);
+        const diffMins = outMins - expectedOutMins;
+        const expH = String(Math.floor((expectedOutMins % 1440) / 60)).padStart(
+          2,
+          "0",
+        );
+        const expM = String(expectedOutMins % 60).padStart(2, "0");
+        const expectedStr = `${expH}:${expM}`;
+
+        if (actualOtMins <= 10) {
+          return {
+            code: "no_ot",
+            dayTag,
+            badgeClass: "bg-danger-subtle text-danger border-danger-subtle",
+            bannerClass: "border-danger bg-danger-subtle bg-opacity-25",
+            titleClass: "text-danger",
+            icon: "bi-exclamation-triangle-fill",
+            label: "Left at normal time (0h OT)",
+            detail: `Clocked out at ${item.clock_out_time.substring(0, 5)} (shift ends ${shiftEndLabel}, expected ${expectedStr}).`,
+            suggestedHours: 0,
+            actualOtHours: 0,
+          };
+        }
+
+        if (Math.abs(diffMins) <= 10) {
+          return {
+            code: "on_time",
+            dayTag,
+            badgeClass: "bg-success-subtle text-success border-success-subtle",
+            bannerClass: "border-success bg-success-subtle bg-opacity-25",
+            titleClass: "text-success",
+            icon: "bi-check-circle-fill",
+            label: "Verified · On time",
+            detail: `Clocked out at ${item.clock_out_time.substring(0, 5)} (matched expected ${expectedStr}).`,
+            suggestedHours: requestedHrs,
+            actualOtHours: actualOtMins / 60,
+          };
+        }
+
+        if (diffMins > 10) {
+          return {
+            code: "worked_past",
+            dayTag,
+            badgeClass: "bg-primary-subtle text-primary border-primary-subtle",
+            bannerClass: "border-primary bg-primary-subtle bg-opacity-25",
+            titleClass: "text-primary",
+            icon: "bi-clock-history",
+            label: `Worked past (+${fmtDiff(diffMins)})`,
+            detail: `Clocked out at ${item.clock_out_time.substring(0, 5)} (+${fmtDiff(diffMins)} past expected ${expectedStr}). Actual OT: ${(actualOtMins / 60).toFixed(2)} hrs.`,
+            suggestedHours: requestedHrs,
+            actualOtHours: actualOtMins / 60,
+          };
+        }
+
+        return {
+          code: "early",
+          dayTag,
+          badgeClass:
+            "bg-warning-subtle text-warning-emphasis border-warning-subtle",
+          bannerClass: "border-warning bg-warning-subtle bg-opacity-25",
+          titleClass: "text-warning-emphasis",
+          icon: "bi-exclamation-triangle-fill",
+          label: `Finished early (-${fmtDiff(-diffMins)})`,
+          detail: `Clocked out at ${item.clock_out_time.substring(0, 5)} (${fmtDiff(-diffMins)} before expected ${expectedStr}). Actual OT: ${(actualOtMins / 60).toFixed(2)} hrs.`,
+          suggestedHours: roundQuarter(actualOtMins / 60),
+          actualOtHours: actualOtMins / 60,
+        };
+      }
+
       function buildTableRowHtml(item) {
         const [y, m, d] = (item.claim_date || "").split("-");
         const formattedDate = d && m && y ? `${d}/${m}/${y}` : item.claim_date;
@@ -1053,15 +1388,24 @@
           ? item.clock_out_time.substring(0, 5)
           : "--:--";
         const loc = item.clock_out_location || item.att_location || "HQ";
+        const variance = evaluateOtVariance(item);
+
+        const reqHrs = parseFloat(
+          item.requested_hours || item.ot_hours || 0,
+        ).toFixed(2);
+        const appHrs = parseFloat(item.ot_hours || 0).toFixed(2);
+        const noteHtml = item.admin_note
+          ? `<div class="small text-secondary mt-1" style="font-size: 0.72rem;"><i class="bi bi-chat-left-text me-1"></i>${item.admin_note}</div>`
+          : "";
 
         const currentUser = JSON.parse(
           sessionStorage.getItem("kca_user") || "{}",
         );
         const isSuperAdmin = currentUser.role === "super_admin";
         const isClaimerAdmin = item.claimer_role === "admin";
+        const canManage = !(isClaimerAdmin && !isSuperAdmin);
 
         let actionsHtml = "";
-        const canManage = !(isClaimerAdmin && !isSuperAdmin);
 
         if (item.status === "pending") {
           if (!canManage) {
@@ -1094,24 +1438,30 @@
           const reviewerLabel = item.reviewer_name
             ? `${item.reviewer_name} (${item.reviewed_by})`
             : item.reviewed_by || "Admin";
-          const deleteBtn = canManage
+          const manageBtns = canManage
             ? `
-            <button type="button" onclick="openDeleteOtModal('${item.id}')" class="btn btn-sm btn-outline-danger py-0 px-2 rounded-2 mt-1" title="Delete Claim & Reset OT">
-              <i class="bi bi-trash"></i> Delete
-            </button>
+            <div class="d-flex justify-content-center gap-1 mt-1">
+              <button type="button" onclick="openAdjustModal('${item.id}')" class="btn btn-sm btn-outline-primary py-0 px-2 rounded-2" title="Edit Decision or Hours">
+                <i class="bi bi-pencil-square"></i> Edit
+              </button>
+              <button type="button" onclick="openDeleteOtModal('${item.id}')" class="btn btn-sm btn-outline-danger py-0 px-2 rounded-2" title="Delete Claim & Reset OT">
+                <i class="bi bi-trash"></i> Delete
+              </button>
+            </div>
           `
             : "";
 
           actionsHtml = `
             <div class="text-center">
               <span class="badge ${isApproved ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger"} border px-2 py-1 fw-bold">
-                <i class="bi ${isApproved ? "bi-check-circle-fill" : "bi-x-circle-fill"} me-1"></i>${isApproved ? `Approved (${item.ot_hours} hrs)` : "Rejected (0.0 hrs)"}
+                <i class="bi ${isApproved ? "bi-check-circle-fill" : "bi-x-circle-fill"} me-1"></i>${isApproved ? `Approved (${appHrs} hrs)` : "Rejected (0.00 hrs)"}
               </span>
               <div class="mt-1" style="font-size: 0.72rem; line-height: 1.3;">
                 <strong class="text-dark d-block"><i class="bi ${isApproved ? "bi-person-check-fill text-success" : "bi-person-x-fill text-danger"}"></i> ${reviewerLabel}</strong>
                 <span class="text-muted">${item.formatted_reviewed_at || "Recent"}</span>
               </div>
-              ${deleteBtn}
+              ${noteHtml}
+              ${manageBtns}
             </div>
           `;
         }
@@ -1124,18 +1474,22 @@
           <td>
             <div class="small fw-bold text-dark">${formattedDate}</div>
             <span class="badge bg-light text-secondary border" style="font-size: 0.72rem;">${item.project_name || "Operations"}</span>
+            <div class="text-muted mt-1" style="font-size: 0.7rem;">${variance.dayTag}</div>
           </td>
           <td>
-            <div class="fw-bold text-primary small">${item.ot_hours} hrs Claimed</div>
+            <div class="fw-bold text-primary small">${reqHrs} hrs Claimed</div>
             <div class="small text-muted fst-italic">${item.reason || "No duty details provided"}</div>
           </td>
           <td>
             <div class="fw-bold text-dark small">${clockOut}</div>
             <div class="small text-secondary" style="font-size: 0.75rem;">${loc}</div>
+            <span class="badge border mt-1 ${variance.badgeClass}" style="font-size: 0.7rem;">
+              <i class="bi ${variance.icon} me-1"></i>${variance.label}
+            </span>
           </td>
           <td class="text-center">
             <span class="badge ${item.status === "approved" ? "bg-success text-white" : item.status === "rejected" ? "bg-danger text-white" : "bg-warning text-dark"} px-2 py-1">
-              ${item.status === "approved" ? item.ot_hours + " hrs" : item.status === "rejected" ? "0.0 hrs" : item.ot_hours + " hrs (Pending)"}
+              ${item.status === "approved" ? appHrs + " hrs" : item.status === "rejected" ? "0.00 hrs" : reqHrs + " hrs (Pending)"}
             </span>
           </td>
           <td class="text-center">${actionsHtml}</td>
@@ -1145,12 +1499,18 @@
       function buildMobileCardHtml(item) {
         const [y, m, d] = (item.claim_date || "").split("-");
         const formattedDate = d && m && y ? `${d}/${m}/${y}` : item.claim_date;
+        const variance = evaluateOtVariance(item);
+        const reqHrs = parseFloat(
+          item.requested_hours || item.ot_hours || 0,
+        ).toFixed(2);
+        const appHrs = parseFloat(item.ot_hours || 0).toFixed(2);
 
         const currentUser = JSON.parse(
           sessionStorage.getItem("kca_user") || "{}",
         );
         const isSuperAdmin = currentUser.role === "super_admin";
         const isClaimerAdmin = item.claimer_role === "admin";
+        const canManageMobile = !(isClaimerAdmin && !isSuperAdmin);
 
         let auditMobileBox = "";
         if (item.status !== "pending") {
@@ -1160,6 +1520,10 @@
           auditMobileBox = `
             <div class="p-2 mb-2 bg-light rounded-2 border small" style="font-size: 0.75rem;">
               <div class="d-flex justify-content-between mb-1">
+                <span class="text-muted">Approved Hours:</span>
+                <strong class="text-dark">${item.status === "approved" ? appHrs + " hrs" : "0.00 hrs"}</strong>
+              </div>
+              <div class="d-flex justify-content-between mb-1">
                 <span class="text-muted">Reviewer:</span>
                 <strong class="text-dark">${reviewerLabel}</strong>
               </div>
@@ -1167,13 +1531,12 @@
                 <span class="text-muted">Reviewed At:</span>
                 <span class="text-secondary">${item.formatted_reviewed_at || "Recent"}</span>
               </div>
+              ${item.admin_note ? `<div class="mt-1 pt-1 border-top text-secondary"><i class="bi bi-chat-left-text me-1"></i>${item.admin_note}</div>` : ""}
             </div>
           `;
         }
 
         let mobileActionBtns = "";
-        const canManageMobile = !(isClaimerAdmin && !isSuperAdmin);
-
         if (item.status === "pending") {
           if (!canManageMobile) {
             mobileActionBtns = `<span class="badge bg-secondary-subtle text-secondary border p-2 w-100 text-center"><i class="bi bi-shield-lock me-1"></i>Super Admin Review Required</span>`;
@@ -1185,11 +1548,15 @@
             `;
           }
         } else {
+          const mobileEditBtn = canManageMobile
+            ? `<button type="button" onclick="openAdjustModal('${item.id}')" class="btn btn-outline-primary btn-sm fw-bold px-3"><i class="bi bi-pencil-square me-1"></i>Edit</button>`
+            : "";
           const mobileDeleteBtn = canManageMobile
             ? `<button type="button" onclick="openDeleteOtModal('${item.id}')" class="btn btn-outline-danger btn-sm px-3" title="Delete Claim"><i class="bi bi-trash"></i></button>`
             : "";
           mobileActionBtns = `
             <span class="badge ${item.status === "approved" ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger"} border px-3 py-2 fw-bold flex-fill">${item.status.toUpperCase()}</span>
+            ${mobileEditBtn}
             ${mobileDeleteBtn}
           `;
         }
@@ -1202,10 +1569,17 @@
             <span class="badge bg-light text-secondary border">${item.project_name || "Operations"}</span>
           </div>
           <div class="fw-bold text-dark fs-6 mb-1">${item.staff_id} - ${item.staff_name || "Employee"}</div>
-          <div class="small mb-1"><strong>Date:</strong> ${formattedDate}</div>
-          <div class="small mb-1"><strong>Claimed:</strong> ${item.ot_hours} hrs</div>
+          <div class="small mb-1"><strong>Date:</strong> ${formattedDate} <span class="text-muted">(${variance.dayTag})</span></div>
+          <div class="small mb-1"><strong>Claimed:</strong> ${reqHrs} hrs</div>
           <div class="small mb-1"><strong>Reason:</strong> ${item.reason || "Duty description"}</div>
-          <div class="small mb-2"><strong>Clocked Out:</strong> ${item.clock_out_time ? item.clock_out_time.substring(0, 5) : "--:--"}</div>
+          <div class="small mb-2">
+            <strong>Clocked Out:</strong> ${item.clock_out_time ? item.clock_out_time.substring(0, 5) : "--:--"}
+            <div class="mt-1">
+              <span class="badge border ${variance.badgeClass}" style="font-size: 0.72rem;">
+                <i class="bi ${variance.icon} me-1"></i>${variance.label}
+              </span>
+            </div>
+          </div>
           ${auditMobileBox}
           <div class="d-flex gap-2">
             ${mobileActionBtns}
@@ -1240,28 +1614,83 @@
         renderOTQueue();
       }
 
+      function toggleAdjustHoursField() {
+        const decision = document.getElementById("adjustDecisionStatus").value;
+        const hoursInput = document.getElementById("adjustApprovedHours");
+        const btnSubmit = document.getElementById("btnSubmitApprove");
+
+        if (decision === "rejected") {
+          hoursInput.disabled = true;
+          hoursInput.required = false;
+          btnSubmit.innerText = "CONFIRM REJECTION";
+          btnSubmit.style.backgroundColor = "#dc3545";
+          btnSubmit.style.borderColor = "#dc3545";
+        } else {
+          hoursInput.disabled = false;
+          hoursInput.required = true;
+          btnSubmit.innerText = "SAVE & APPROVE";
+          btnSubmit.style.backgroundColor = "var(--tnb-blue)";
+          btnSubmit.style.borderColor = "var(--tnb-blue)";
+        }
+      }
+
       function openAdjustModal(claimId) {
         const claim = realClaimsData.find(
           (c) => String(c.id) === String(claimId),
         );
         if (!claim) return;
 
+        const variance = evaluateOtVariance(claim);
+        const reqHrs = parseFloat(claim.requested_hours || claim.ot_hours || 0);
+        const isEditing = claim.status !== "pending";
+
+        document.getElementById("adjustModalLabel").innerText = isEditing
+          ? "EDIT OVERTIME CLAIM"
+          : "VERIFY & APPROVE OVERTIME";
+
         document.getElementById("adjustClaimId").value = claim.id;
         document.getElementById("adjustStaffDisplay").innerText =
           `${claim.staff_name || "Staff"} (${claim.staff_id})`;
         document.getElementById("adjustRequestedHours").value =
-          `${claim.ot_hours} hrs`;
-        document.getElementById("adjustApprovedHours").value = claim.ot_hours;
+          `${reqHrs.toFixed(2)} hrs`;
 
+        const decisionSelect = document.getElementById("adjustDecisionStatus");
+        decisionSelect.value =
+          claim.status === "rejected" ? "rejected" : "approved";
+
+        // Keep existing approved hours when editing an approved claim; otherwise pre-fill suggested hours
+        const initialHours =
+          claim.status === "approved"
+            ? parseFloat(claim.ot_hours || 0)
+            : variance.suggestedHours;
+        document.getElementById("adjustApprovedHours").value =
+          initialHours.toFixed(2);
+
+        const banner = document.getElementById("adjustDiscrepancyBanner");
+        banner.className = `p-2 mb-3 rounded-2 border-start border-4 ${variance.bannerClass}`;
+
+        const bannerTitle = document.getElementById("adjustBannerTitle");
+        bannerTitle.className = `d-flex align-items-center gap-2 fw-bold small mb-1 ${variance.titleClass}`;
+        bannerTitle.innerHTML = `<i class="bi ${variance.icon}"></i> ${variance.label} (${variance.dayTag})`;
+
+        const clockIn = claim.clock_in_time
+          ? claim.clock_in_time.substring(0, 5)
+          : "--:--";
         const clockOut = claim.clock_out_time
           ? claim.clock_out_time.substring(0, 5)
-          : "In Progress";
+          : "Not clocked out";
+        const loc = claim.clock_out_location || claim.att_location || "HQ";
+
         document.getElementById("adjustBannerDetails").innerHTML = `
-          Punch Out: <strong>${clockOut}</strong> | Project: <strong>${claim.project_name || "General Operations"}</strong><br>
-          Reason: <em>"${claim.reason || "N/A"}"</em>
+          <div class="mb-1">${variance.detail}</div>
+          Punch: <strong>${clockIn} → ${clockOut}</strong> (${loc})<br>
+          Project: <strong>${claim.project_name || "General Operations"}</strong> | Reason: <em>"${claim.reason || "N/A"}"</em>
         `;
+
         document.getElementById("adjustAuditNote").value =
-          "Verified on site and approved.";
+          claim.admin_note || "";
+
+        toggleAdjustHoursField();
 
         const fullModal = bootstrap.Modal.getInstance(
           document.getElementById("fullOtModal"),
@@ -1278,12 +1707,17 @@
         btnSubmit.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Saving...`;
 
         const claimId = document.getElementById("adjustClaimId").value;
-        const approvedHours = parseFloat(
-          document.getElementById("adjustApprovedHours").value,
-        );
-        const auditNote = document.getElementById("adjustAuditNote").value;
+        const decision = document.getElementById("adjustDecisionStatus").value;
+        const approvedHours =
+          decision === "approved"
+            ? parseFloat(
+                document.getElementById("adjustApprovedHours").value || 0,
+              )
+            : 0;
+        const auditNote = document
+          .getElementById("adjustAuditNote")
+          .value.trim();
 
-        // Active admin info from session
         const currentUser = JSON.parse(
           sessionStorage.getItem("kca_user") || "{}",
         );
@@ -1293,9 +1727,9 @@
         formData.append("staff_id", adminId);
         formData.append("admin_id", adminId);
         formData.append("claim_id", claimId);
-        formData.append("status", "approved");
+        formData.append("status", decision);
         formData.append("approved_hours", approvedHours);
-        formData.append("audit_note", auditNote);
+        formData.append("admin_note", auditNote);
 
         fetch("../php/attendance.php?action=admin_review_ot", {
           method: "POST",
@@ -1304,7 +1738,7 @@
           .then((res) => res.json())
           .then((data) => {
             btnSubmit.disabled = false;
-            btnSubmit.innerText = "CONFIRM & APPROVE";
+            toggleAdjustHoursField();
 
             const adjustModal = bootstrap.Modal.getInstance(
               document.getElementById("adjustModal"),
@@ -1312,12 +1746,17 @@
             if (adjustModal) adjustModal.hide();
 
             if (data.success) {
-              showCustomPopup(
-                "success",
-                "Overtime Approved!",
-                `Approved <strong>${approvedHours} hrs</strong> by <strong>${currentUser.name || adminId}</strong>.`,
-              );
-              loadOtClaims(); // Reload from database
+              const title =
+                decision === "approved"
+                  ? "Overtime Claim Saved!"
+                  : "Overtime Claim Rejected";
+              const msg =
+                decision === "approved"
+                  ? `Approved <strong>${approvedHours.toFixed(2)} hrs</strong> by <strong>${currentUser.name || adminId}</strong>.`
+                  : `Marked as <strong>Rejected (0.00 hrs)</strong> by <strong>${currentUser.name || adminId}</strong>.`;
+
+              showCustomPopup("success", title, msg);
+              loadOtClaims();
             } else {
               showCustomPopup(
                 "info",
@@ -1328,7 +1767,7 @@
           })
           .catch(() => {
             btnSubmit.disabled = false;
-            btnSubmit.innerText = "CONFIRM & APPROVE";
+            toggleAdjustHoursField();
             showCustomPopup(
               "info",
               "Error",
@@ -1678,6 +2117,379 @@
               "Failed to communicate with database.",
             );
           });
+      }
+
+      let exportOtStaffList = [];
+
+      function filterExportOtStaffList() {
+        const query = (
+          document.getElementById("exportOtStaffSearch")?.value || ""
+        )
+          .toLowerCase()
+          .trim();
+        const staffSelect = document.getElementById("exportOtStaff");
+        const hintEl = document.getElementById("exportOtStaffHint");
+
+        const matches = query
+          ? exportOtStaffList.filter(
+              (s) =>
+                s.id.toLowerCase().includes(query) ||
+                s.name.toLowerCase().includes(query),
+            )
+          : exportOtStaffList;
+
+        if (matches.length === 0) {
+          staffSelect.innerHTML =
+            '<option value="" disabled selected>No matching staff found</option>';
+          if (hintEl) hintEl.textContent = "Clear search to select All Staff.";
+          return;
+        }
+
+        staffSelect.innerHTML = '<option value="all">All Staff</option>';
+        matches.forEach((s) => {
+          staffSelect.innerHTML += `<option value="${s.id}">${s.id} — ${s.name}</option>`;
+        });
+
+        if (query && matches.length === 1) {
+          staffSelect.value = matches[0].id;
+          if (hintEl)
+            hintEl.textContent = `Auto-selected ${matches[0].id}. Clear search to export All Staff.`;
+        } else if (query) {
+          if (hintEl)
+            hintEl.textContent = `Found ${matches.length} matching staff. Pick one from the dropdown.`;
+        } else {
+          if (hintEl) hintEl.textContent = "";
+        }
+      }
+
+      function openExportOtModal() {
+        const uniqueStaff = new Map();
+        realClaimsData.forEach((c) => {
+          if (c.staff_id && !uniqueStaff.has(c.staff_id)) {
+            uniqueStaff.set(c.staff_id, c.staff_name || "Employee");
+          }
+        });
+
+        exportOtStaffList = Array.from(uniqueStaff.entries())
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([id, name]) => ({ id, name }));
+
+        const mainQuery = (
+          document.getElementById("otSearchInput")?.value || ""
+        ).trim();
+        const modalSearch = document.getElementById("exportOtStaffSearch");
+        const hasStaffMatch =
+          mainQuery &&
+          exportOtStaffList.some(
+            (s) =>
+              s.id.toLowerCase().includes(mainQuery.toLowerCase()) ||
+              s.name.toLowerCase().includes(mainQuery.toLowerCase()),
+          );
+
+        if (modalSearch) {
+          modalSearch.value = hasStaffMatch ? mainQuery : "";
+        }
+
+        filterExportOtStaffList();
+
+        const now = new Date();
+        const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        document.getElementById("exportOtMonth").value = ym;
+
+        new bootstrap.Modal(document.getElementById("exportOtModal")).show();
+      }
+
+      function generateOtCSV(e) {
+        e.preventDefault();
+        const staffFilter = document.getElementById("exportOtStaff").value;
+        if (!staffFilter) return;
+
+        const monthFilter = document.getElementById("exportOtMonth").value;
+        const statusFilter = document.getElementById("exportOtStatus").value;
+
+        const rows = realClaimsData.filter((c) => {
+          if (staffFilter !== "all" && c.staff_id !== staffFilter) return false;
+          if (statusFilter !== "all" && c.status !== statusFilter) return false;
+          if (monthFilter && !(c.claim_date || "").startsWith(monthFilter))
+            return false;
+          return true;
+        });
+
+        if (rows.length === 0) {
+          bootstrap.Modal.getInstance(
+            document.getElementById("exportOtModal"),
+          )?.hide();
+          showCustomPopup(
+            "info",
+            "No Matching Records",
+            "No overtime claims match the selected staff, month, and status filters.",
+          );
+          return;
+        }
+
+        if (typeof XLSX === "undefined") {
+          showCustomPopup(
+            "info",
+            "Library Not Loaded",
+            "Excel (.xlsx) export library failed to load. Please check your internet connection or refresh.",
+          );
+          return;
+        }
+
+        const cleanText = (v) =>
+          String(v ?? "")
+            .replace(/\r?\n|\r/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+        const formatDateMY = (isoDate) => {
+          const parts = String(isoDate || "").split("-");
+          if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+          return cleanText(isoDate);
+        };
+
+        const headers = [
+          "Claim Code",
+          "Staff ID",
+          "Staff Name",
+          "Date",
+          "Requested Hrs",
+          "Approved Hrs",
+          "Rate (RM)",
+          "Total (RM)",
+          "Project",
+          "Reason",
+          "Status",
+          "Reviewed By",
+          "Admin Note",
+        ];
+
+        const makeDataRow = (r) => {
+          const reqHrs = parseFloat(r.requested_hours || r.ot_hours || 0);
+          const hrs = parseFloat(r.ot_hours || 0);
+          const rate = parseFloat(r.hourly_rate || 15);
+          const amt = parseFloat(r.total_amount ?? hrs * rate);
+
+          return {
+            reqHrs,
+            hrs,
+            amt,
+            cells: [
+              cleanText(r.claim_code),
+              cleanText(r.staff_id),
+              cleanText(r.staff_name || "Employee"),
+              formatDateMY(r.claim_date),
+              Number(reqHrs.toFixed(2)),
+              Number(hrs.toFixed(2)),
+              Number(rate.toFixed(2)),
+              Number(amt.toFixed(2)),
+              cleanText(r.project_name),
+              cleanText(r.reason),
+              cleanText((r.status || "").toUpperCase()),
+              cleanText(r.reviewer_name || r.reviewed_by || "--"),
+              cleanText(r.admin_note || ""),
+            ],
+          };
+        };
+
+        const aoa = [headers];
+        const subtotalRowIndices = new Set();
+        let grandRequested = 0;
+        let grandHours = 0;
+        let grandRM = 0;
+
+        if (staffFilter === "all") {
+          const grouped = new Map();
+          rows.forEach((r) => {
+            const sid = cleanText(r.staff_id || "UNKNOWN");
+            if (!grouped.has(sid)) {
+              grouped.set(sid, {
+                staffId: sid,
+                staffName: cleanText(r.staff_name || "Employee"),
+                claims: [],
+              });
+            }
+            grouped.get(sid).claims.push(r);
+          });
+
+          const sortedGroups = Array.from(grouped.values()).sort((a, b) =>
+            a.staffId.localeCompare(b.staffId),
+          );
+
+          sortedGroups.forEach((grp) => {
+            let staffReq = 0;
+            let staffHrs = 0;
+            let staffRM = 0;
+
+            grp.claims.forEach((r) => {
+              const item = makeDataRow(r);
+              staffReq += item.reqHrs;
+              staffHrs += item.hrs;
+              staffRM += item.amt;
+              aoa.push(item.cells);
+            });
+
+            grandRequested += staffReq;
+            grandHours += staffHrs;
+            grandRM += staffRM;
+
+            aoa.push([
+              "",
+              grp.staffId,
+              grp.staffName,
+              "",
+              Number(staffReq.toFixed(2)),
+              Number(staffHrs.toFixed(2)),
+              "",
+              Number(staffRM.toFixed(2)),
+              `SUBTOTAL (${grp.staffId})`,
+              "",
+              "",
+              "",
+              "",
+            ]);
+            subtotalRowIndices.add(aoa.length - 1);
+          });
+        } else {
+          rows.forEach((r) => {
+            const item = makeDataRow(r);
+            grandRequested += item.reqHrs;
+            grandHours += item.hrs;
+            grandRM += item.amt;
+            aoa.push(item.cells);
+          });
+        }
+
+        const grandTotalRow = [
+          "",
+          "",
+          "",
+          "",
+          Number(grandRequested.toFixed(2)),
+          Number(grandHours.toFixed(2)),
+          "",
+          Number(grandRM.toFixed(2)),
+          staffFilter === "all" ? "GRAND TOTAL" : "TOTAL",
+          "",
+          "",
+          "",
+          "",
+        ];
+        aoa.push(grandTotalRow);
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+        const thinBorder = {
+          top: { style: "thin", color: { rgb: "CBD5E1" } },
+          bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+          left: { style: "thin", color: { rgb: "CBD5E1" } },
+          right: { style: "thin", color: { rgb: "CBD5E1" } },
+        };
+
+        const subtotalBorder = {
+          top: { style: "thin", color: { rgb: "94A3B8" } },
+          bottom: { style: "thin", color: { rgb: "94A3B8" } },
+          left: { style: "thin", color: { rgb: "CBD5E1" } },
+          right: { style: "thin", color: { rgb: "CBD5E1" } },
+        };
+
+        const totalBorder = {
+          top: { style: "thin", color: { rgb: "94A3B8" } },
+          bottom: { style: "medium", color: { rgb: "64748B" } },
+          left: { style: "thin", color: { rgb: "94A3B8" } },
+          right: { style: "thin", color: { rgb: "94A3B8" } },
+        };
+
+        const lastRowIdx = aoa.length - 1;
+        const numCols = headers.length;
+
+        for (let r = 0; r <= lastRowIdx; r++) {
+          for (let c = 0; c < numCols; c++) {
+            const addr = XLSX.utils.encode_cell({ r, c });
+            if (!ws[addr]) continue;
+
+            const isHeader = r === 0;
+            const isSubtotal = subtotalRowIndices.has(r);
+            const isGrandTotal = r === lastRowIdx;
+            const isNumericCol = c >= 4 && c <= 7;
+
+            const alignment = {
+              horizontal: isNumericCol ? "right" : "left",
+              vertical: "center",
+              wrapText: !isNumericCol && c >= 8 && !isSubtotal && !isGrandTotal,
+            };
+
+            const font = {
+              name: "Calibri",
+              sz: 11,
+              bold:
+                isHeader ||
+                isSubtotal ||
+                isGrandTotal ||
+                c === 0 ||
+                c === 5 ||
+                c === 7,
+              color: { rgb: isHeader ? "FFFFFF" : "0F172A" },
+            };
+
+            let fill = undefined;
+            if (isHeader) {
+              fill = { fgColor: { rgb: "1E3A5F" } };
+            } else if (isGrandTotal) {
+              fill = { fgColor: { rgb: "E2E8F0" } };
+            } else if (isSubtotal) {
+              fill = { fgColor: { rgb: "F1F5F9" } };
+            } else if (r % 2 === 0) {
+              fill = { fgColor: { rgb: "F8FAFC" } };
+            }
+
+            if (isNumericCol && typeof ws[addr].v === "number") {
+              ws[addr].z = "0.00";
+            }
+
+            ws[addr].s = {
+              font,
+              fill,
+              alignment,
+              border: isGrandTotal
+                ? totalBorder
+                : isSubtotal
+                  ? subtotalBorder
+                  : thinBorder,
+            };
+          }
+        }
+
+        ws["!cols"] = [
+          { wch: 15 },
+          { wch: 12 },
+          { wch: 24 },
+          { wch: 13 },
+          { wch: 14 },
+          { wch: 14 },
+          { wch: 12 },
+          { wch: 14 },
+          { wch: 25 },
+          { wch: 30 },
+          { wch: 13 },
+          { wch: 25 },
+          { wch: 30 },
+        ];
+
+        ws["!rows"] = aoa.map((_, idx) => ({
+          hpt: idx === 0 ? 24 : idx === lastRowIdx ? 22 : 20,
+        }));
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "OT Claims");
+
+        const staffTag = staffFilter === "all" ? "AllStaff" : staffFilter;
+        const monthTag = monthFilter || "AllDates";
+        XLSX.writeFile(wb, `KCA_OT_${staffTag}_${monthTag}.xlsx`);
+
+        bootstrap.Modal.getInstance(
+          document.getElementById("exportOtModal"),
+        )?.hide();
       }
     </script>
 

@@ -229,7 +229,10 @@
                       >Shift Hours</span
                     >
                     <span class="text-secondary"
-                      >: 08:00 a.m. - 05:00 p.m. (Scheduled)</span
+                      >:
+                      <span id="summaryShiftHours"
+                        >08:00 a.m. - 05:00 p.m. (Scheduled)</span
+                      ></span
                     >
                   </div>
                   <div class="d-flex small">
@@ -435,10 +438,13 @@
                 <span class="d-block small text-dark fw-bold"
                   >Shift End Time</span
                 >
-                <span class="text-secondary small">17:00 (5:00 P.M.)</span>
+                <span class="text-secondary small" id="otShiftEndDisplay"
+                  >17:00 (5:00 P.M.)</span
+                >
               </div>
 
-              <div class="mb-3">
+              <!-- Mon–Sat: Estimated Clock-Out Time -->
+              <div class="mb-3" id="otTimeInputGroup">
                 <label class="form-label small fw-bold text-dark mb-1"
                   >Estimated Clock-Out</label
                 >
@@ -450,7 +456,7 @@
                   required
                 />
 
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-2" id="otPresetButtons">
                   <button
                     type="button"
                     class="btn btn-sm btn-light border py-0 px-2 small"
@@ -478,6 +484,60 @@
                     onclick="setPresetTime('21:00')"
                   >
                     +4h (21:00)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Sunday Public Holiday: Direct OT Hours Input -->
+              <div class="mb-3 d-none" id="otSundayHoursGroup">
+                <label class="form-label small fw-bold text-dark mb-1"
+                  >Estimated Total OT Hours (Sunday)</label
+                >
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  max="16"
+                  id="otSundayHours"
+                  class="modal-ot-input mb-2"
+                  value="2.0"
+                />
+                <div class="d-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-light border py-0 px-2 small"
+                    onclick="
+                      document.getElementById('otSundayHours').value = '2.0'
+                    "
+                  >
+                    2 hrs
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-light border py-0 px-2 small"
+                    onclick="
+                      document.getElementById('otSundayHours').value = '4.0'
+                    "
+                  >
+                    4 hrs
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-light border py-0 px-2 small"
+                    onclick="
+                      document.getElementById('otSundayHours').value = '6.0'
+                    "
+                  >
+                    6 hrs
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-light border py-0 px-2 small"
+                    onclick="
+                      document.getElementById('otSundayHours').value = '8.0'
+                    "
+                  >
+                    8 hrs
                   </button>
                 </div>
               </div>
@@ -610,6 +670,34 @@
           day >= 1 &&
           day <= 5
         );
+      }
+
+      // Wisma TNB Taiping — Ahmad Rifa'in (KCA-036), Mon–Sat
+      const WISMA_TNB_TAIPING = {
+        lat: 4.86209,
+        lng: 100.73588,
+        radiusMeters: 200,
+      };
+
+      function isRifainTaipingDay(staffId) {
+        const day = new Date().getDay(); // 1=Mon ... 6=Sat
+        return (
+          String(staffId || "").toUpperCase() === "KCA-036" &&
+          day >= 1 &&
+          day <= 6
+        );
+      }
+
+      // Technical staff (+ KCA-036) end at 13:00 on Saturday; Operation & Support end at 12:00
+      function isTechnicalSatShift() {
+        const rawUser =
+          sessionStorage.getItem("kca_user") ||
+          localStorage.getItem("kca_user") ||
+          "{}";
+        const user = JSON.parse(rawUser);
+        const dept = String(user.department || "").toLowerCase();
+        const sid = String(user.id || user.staff_id || "").toUpperCase();
+        return dept.includes("technical") || sid === "KCA-036";
       }
 
       let activeSitePermission = null;
@@ -791,6 +879,12 @@
             WISMA_TNB_IPOH.lat,
             WISMA_TNB_IPOH.lng,
           );
+          const distToTaiping = getDistanceMeters(
+            lat,
+            lng,
+            WISMA_TNB_TAIPING.lat,
+            WISMA_TNB_TAIPING.lng,
+          );
           const isKarina = String(staffId).toUpperCase() === "KCA-009";
           const isSaturday = new Date().getDay() === 6;
 
@@ -805,6 +899,12 @@
             distToWisma <= WISMA_TNB_IPOH.radiusMeters
           ) {
             siteName = "Wisma TNB Ipoh";
+            punchStatus = "Site";
+          } else if (
+            isRifainTaipingDay(staffId) &&
+            distToTaiping <= WISMA_TNB_TAIPING.radiusMeters
+          ) {
+            siteName = "Wisma TNB Taiping";
             punchStatus = "Site";
           } else if (activeSitePermission) {
             punchStatus = "Site";
@@ -947,6 +1047,12 @@
               WISMA_TNB_IPOH.lat,
               WISMA_TNB_IPOH.lng,
             );
+            const distTaiping = getDistanceMeters(
+              lat,
+              lng,
+              WISMA_TNB_TAIPING.lat,
+              WISMA_TNB_TAIPING.lng,
+            );
             if (dist <= LAHAT_HQ.radiusMeters) {
               outLocation = "Main Office";
             } else if (
@@ -954,6 +1060,11 @@
               distWisma <= WISMA_TNB_IPOH.radiusMeters
             ) {
               outLocation = "Wisma TNB Ipoh";
+            } else if (
+              isRifainTaipingDay(staffId) &&
+              distTaiping <= WISMA_TNB_TAIPING.radiusMeters
+            ) {
+              outLocation = "Wisma TNB Taiping";
             } else if (activeSitePermission) {
               outLocation =
                 activeSitePermission.site_location || "Authorized Site";
@@ -1022,29 +1133,142 @@
       }
 
       // 5. Handle Overtime Request Submit
+      function escapeOtHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = String(str || "");
+        return div.innerHTML;
+      }
+
+      // Auto-switch Shift Hours & OT Request Modal based on Day (Mon-Fri / Sat / Sun)
+      function applyDailyShiftUI() {
+        const dow = new Date().getDay(); // 0=Sun, 6=Sat, 1-5=Mon-Fri
+        const shiftHoursEl = document.getElementById("summaryShiftHours");
+        const otShiftEndEl = document.getElementById("otShiftEndDisplay");
+        const timeGroup = document.getElementById("otTimeInputGroup");
+        const sunGroup = document.getElementById("otSundayHoursGroup");
+        const estInput = document.getElementById("otEstimatedTime");
+        const sunInput = document.getElementById("otSundayHours");
+        const presetsEl = document.getElementById("otPresetButtons");
+
+        if (dow === 0) {
+          // Sunday Rest Day
+          if (shiftHoursEl) shiftHoursEl.innerText = "Rest Day (Full OT)";
+          if (otShiftEndEl)
+            otShiftEndEl.innerText = "Rest Day (Total Worked Hours = OT)";
+          if (timeGroup) timeGroup.classList.add("d-none");
+          if (sunGroup) sunGroup.classList.remove("d-none");
+          if (estInput) estInput.required = false;
+          if (sunInput) sunInput.required = true;
+        } else if (dow === 6) {
+          // Saturday Half-Day (Technical / KCA-036 = 13:00; Operation & Support = 12:00)
+          const isTech = isTechnicalSatShift();
+          if (shiftHoursEl)
+            shiftHoursEl.innerText = isTech
+              ? "08:00 a.m. - 01:00 p.m. (Saturday Shift)"
+              : "08:00 a.m. - 12:00 p.m. (Half-Day Shift)";
+          if (otShiftEndEl)
+            otShiftEndEl.innerText = isTech
+              ? "13:00 (1:00 P.M. — Technical Saturday Shift)"
+              : "12:00 (12:00 P.M. — Operation & Support)";
+          if (timeGroup) timeGroup.classList.remove("d-none");
+          if (sunGroup) sunGroup.classList.add("d-none");
+          if (estInput) {
+            estInput.required = true;
+            estInput.value = isTech ? "15:00" : "14:00";
+          }
+          if (sunInput) sunInput.required = false;
+          if (presetsEl) {
+            presetsEl.innerHTML = isTech
+              ? `
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('14:00')">+1h (14:00)</button>
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('15:00')">+2h (15:00)</button>
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('16:00')">+3h (16:00)</button>
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('17:00')">+4h (17:00)</button>
+            `
+              : `
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('13:00')">+1h (13:00)</button>
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('14:00')">+2h (14:00)</button>
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('15:00')">+3h (15:00)</button>
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('16:00')">+4h (16:00)</button>
+            `;
+          }
+        } else {
+          // Monday – Friday
+          if (shiftHoursEl)
+            shiftHoursEl.innerText = "08:00 a.m. - 05:00 p.m. (Scheduled)";
+          if (otShiftEndEl) otShiftEndEl.innerText = "17:00 (5:00 P.M.)";
+          if (timeGroup) timeGroup.classList.remove("d-none");
+          if (sunGroup) sunGroup.classList.add("d-none");
+          if (estInput) {
+            estInput.required = true;
+            estInput.value = "19:00";
+          }
+          if (sunInput) sunInput.required = false;
+          if (presetsEl) {
+            presetsEl.innerHTML = `
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('18:00')">+1h (18:00)</button>
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('19:00')">+2h (19:00)</button>
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('20:00')">+3h (20:00)</button>
+              <button type="button" class="btn btn-sm btn-light border py-0 px-2 small" onclick="setPresetTime('21:00')">+4h (21:00)</button>
+            `;
+          }
+        }
+      }
+      applyDailyShiftUI();
+
+      // 5. Handle Overtime Request Submit
       function handleOTSubmit(e) {
         e.preventDefault();
         const btnSubmit = document.getElementById("btnSubmitOt");
+        const task = document.getElementById("otTaskDetail").value.trim();
+        const dow = new Date().getDay();
+
+        let calculatedOT = "0.00";
+        if (dow === 0) {
+          const sunHrs = parseFloat(
+            document.getElementById("otSundayHours").value || 0,
+          );
+          if (isNaN(sunHrs) || sunHrs <= 0) {
+            showCustomPopup(
+              "blocked",
+              "Invalid OT Hours",
+              "Please enter valid Sunday OT hours greater than 0.",
+            );
+            return;
+          }
+          calculatedOT = sunHrs.toFixed(2);
+        } else {
+          const estTime = document.getElementById("otEstimatedTime").value;
+          const [estH, estM] = estTime.split(":").map(Number);
+          const isTechSat = dow === 6 && isTechnicalSatShift();
+          const shiftEndTotalMinutes =
+            dow === 6 ? (isTechSat ? 13 * 60 : 12 * 60) : 17 * 60;
+          const estTotalMinutes = estH * 60 + estM;
+
+          let otMinutes =
+            estTotalMinutes < shiftEndTotalMinutes
+              ? estTotalMinutes + 1440 - shiftEndTotalMinutes
+              : estTotalMinutes - shiftEndTotalMinutes;
+
+          if (otMinutes <= 0) {
+            const endLabel =
+              dow === 6 ? (isTechSat ? "1:00 PM" : "12:00 PM") : "5:00 PM";
+            showCustomPopup(
+              "blocked",
+              "Invalid OT Time",
+              `Estimated clock-out must be after shift end (${endLabel}).`,
+            );
+            return;
+          }
+          calculatedOT = (otMinutes / 60).toFixed(2);
+        }
+
         btnSubmit.disabled = true;
         btnSubmit.innerText = "SUBMITTING...";
-
-        const estTime = document.getElementById("otEstimatedTime").value;
-        const task = document.getElementById("otTaskDetail").value.trim();
 
         const otModalEl = document.getElementById("otModal");
         const otModalInstance = bootstrap.Modal.getInstance(otModalEl);
         if (otModalInstance) otModalInstance.hide();
-
-        const [estH, estM] = estTime.split(":").map(Number);
-        const shiftEndTotalMinutes = 17 * 60; // 17:00
-        const estTotalMinutes = estH * 60 + estM;
-
-        let otMinutes =
-          estTotalMinutes < shiftEndTotalMinutes
-            ? estTotalMinutes + 1440 - shiftEndTotalMinutes
-            : estTotalMinutes - shiftEndTotalMinutes;
-
-        const calculatedOT = (otMinutes / 60).toFixed(1);
 
         const rawUser =
           sessionStorage.getItem("kca_user") ||
@@ -1127,27 +1351,31 @@
         }
 
         const otStatus = (todayOt.status || "pending").toLowerCase();
-        const otHours = parseFloat(todayOt.ot_hours || 0).toFixed(1);
+        const otHours = parseFloat(todayOt.ot_hours || 0).toFixed(2);
+        const noteHtml =
+          todayOt.admin_note && todayOt.admin_note.trim() !== ""
+            ? `<div class="text-secondary fst-italic mt-1 fw-normal" style="font-size: 0.78rem;"><i class="bi bi-chat-left-text me-1"></i>Admin Note: ${escapeOtHtml(todayOt.admin_note)}</div>`
+            : "";
 
         if (otStatus === "pending") {
-          summaryOtEl.innerHTML = `<span class="badge bg-warning text-dark me-1">Pending</span> (${otHours} hrs)`;
+          summaryOtEl.innerHTML = `<span class="badge bg-warning text-dark me-1">Pending</span> (${otHours} hrs)${noteHtml}`;
           otBtn.className =
             "btn btn-warning text-dark fw-bold w-100 text-uppercase";
           otBtn.innerText = `⏳ OT PENDING (${otHours} hrs)`;
           otBtn.disabled = true;
           otBtn.style.cursor = "not-allowed";
         } else if (otStatus === "approved") {
-          summaryOtEl.innerHTML = `<span class="badge bg-success text-white me-1">Approved</span> (${otHours} hrs)`;
+          summaryOtEl.innerHTML = `<span class="badge bg-success text-white me-1">Approved</span> (${otHours} hrs)${noteHtml}`;
           otBtn.className =
             "btn btn-success text-white fw-bold w-100 text-uppercase";
           otBtn.innerText = `✅ OT APPROVED (${otHours} hrs)`;
           otBtn.disabled = true;
           otBtn.style.cursor = "not-allowed";
         } else if (otStatus === "rejected") {
-          summaryOtEl.innerHTML = `<span class="badge bg-danger text-white me-1">Rejected</span> (${otHours} hrs)`;
+          summaryOtEl.innerHTML = `<span class="badge bg-danger text-white me-1">Rejected</span> (0.00 hrs)${noteHtml}`;
           otBtn.className =
             "btn btn-danger text-white fw-bold w-100 text-uppercase";
-          otBtn.innerText = `❌ OT REJECTED (${otHours} hrs)`;
+          otBtn.innerText = `❌ OT REJECTED (0.00 hrs)`;
           otBtn.disabled = true;
           otBtn.style.cursor = "not-allowed";
         }
@@ -1380,18 +1608,23 @@
 
         const todayStr = getStaffLocalTodayStr();
 
-        const getOtBadge = (otHours, otStatus) => {
+        const getOtBadge = (otHours, otStatus, adminNote) => {
           const hours = parseFloat(otHours || 0);
+          const noteHtml =
+            adminNote && String(adminNote).trim() !== ""
+              ? `<div class="text-secondary fst-italic mt-1" style="font-size: 0.72rem;"><i class="bi bi-chat-left-text me-1"></i>${escapeOtHtml(adminNote)}</div>`
+              : "";
+
           if (hours <= 0 && (!otStatus || otStatus === "none")) {
             return `<span class="text-muted">None</span>`;
           }
           if (otStatus === "approved") {
-            return `<span class="badge bg-success-subtle text-success border">${hours.toFixed(1)} hrs (Accepted)</span>`;
+            return `<span class="badge bg-success-subtle text-success border">${hours.toFixed(2)} hrs (Accepted)</span>${noteHtml}`;
           }
           if (otStatus === "rejected") {
-            return `<span class="badge bg-danger-subtle text-danger border">0.0 hrs (Rejected)</span>`;
+            return `<span class="badge bg-danger-subtle text-danger border">0.00 hrs (Rejected)</span>${noteHtml}`;
           }
-          return `<span class="badge bg-warning-subtle text-warning-emphasis border">${hours.toFixed(1)} hrs (Pending)</span>`;
+          return `<span class="badge bg-warning-subtle text-warning-emphasis border">${hours.toFixed(2)} hrs (Pending)</span>${noteHtml}`;
         };
 
         const buildRowMeta = (log) => {
@@ -1416,7 +1649,11 @@
           const workedDisplay = missedOut
             ? '<span class="text-danger fw-bold">Incomplete</span>'
             : `${log.work_hours || "0.0"} hrs`;
-          const otBadgeHtml = getOtBadge(log.ot_hours, log.ot_status);
+          const otBadgeHtml = getOtBadge(
+            log.ot_hours,
+            log.ot_status,
+            log.ot_admin_note,
+          );
 
           let statusBadge = `<span class="badge ${log.status === "Office" ? "bg-success-subtle text-success border" : "bg-info-subtle text-dark border"}">${log.status}</span>`;
           if (missedOut) {

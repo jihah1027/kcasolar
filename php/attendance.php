@@ -78,7 +78,8 @@ try {
                         ELSE a.ot_hours
                     END AS ot_hours, 
                     a.status,
-                    c.status AS ot_status
+                    c.status AS ot_status,
+                    c.admin_note AS ot_admin_note
                 FROM attendance_records a
                 LEFT JOIN overtime_claims c ON a.staff_id = c.staff_id AND a.work_date = c.claim_date
                 WHERE a.staff_id = ? 
@@ -106,7 +107,8 @@ try {
                     "work_hours" => $todayPunch['work_hours'] ?? "0.0",
                     "ot_hours" => $todayPunch['ot_hours'] ?? "0.0",
                     "status" => $todayPunch['status'] ?? "Office",
-                    "ot_status" => null
+                    "ot_status" => $todayOt['status'] ?? null,
+                    "ot_admin_note" => $todayOt['admin_note'] ?? null
                 ]);
             }
         }
@@ -228,10 +230,10 @@ try {
 
         $stmtOt = $pdo->prepare("
             INSERT INTO overtime_claims 
-            (claim_code, staff_id, claim_date, ot_hours, hourly_rate, total_amount, project_name, reason, status) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+            (claim_code, staff_id, claim_date, ot_hours, requested_hours, hourly_rate, total_amount, project_name, reason, status) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
         ");
-        $stmtOt->execute([$claimCode, $staff_id, $claimDate, $otHours, $hourlyRate, $totalAmount, $projectName, $reason]);
+        $stmtOt->execute([$claimCode, $staff_id, $claimDate, $otHours, $otHours, $hourlyRate, $totalAmount, $projectName, $reason]);
 
         $stmtUpdateRecord = $pdo->prepare("UPDATE attendance_records SET ot_hours = ? WHERE staff_id = ? AND work_date = ?");
         $stmtUpdateRecord->execute([$otHours, $staff_id, $claimDate]);
@@ -245,7 +247,7 @@ try {
         exit;
     }
 
-    // 5. Admin: Fetch All Overtime Claims
+// 5. Admin: Fetch All Overtime Claims
     if ($action === 'admin_get_ot') {
         $stmt = $pdo->prepare("
             SELECT 
@@ -254,17 +256,25 @@ try {
                 c.staff_id,
                 u.full_name AS staff_name,
                 u.role AS claimer_role,
+                u.department AS claimer_department,
                 c.claim_date,
                 c.ot_hours,
+                CASE 
+                    WHEN c.requested_hours > 0 THEN c.requested_hours 
+                    ELSE c.ot_hours 
+                END AS requested_hours,
                 c.hourly_rate,
                 c.total_amount,
                 c.project_name,
                 c.reason,
+                c.admin_note,
                 c.status,
                 c.reviewed_by,
                 r.full_name AS reviewer_name,
                 DATE_FORMAT(c.reviewed_at, '%d/%m/%Y, %h:%i %p') AS formatted_reviewed_at,
+                a.clock_in_time,
                 a.clock_out_time,
+                a.work_hours,
                 a.clock_out_location,
                 a.clock_in_location AS att_location
             FROM overtime_claims c
@@ -280,10 +290,13 @@ try {
         exit;
     }
 
-    // 6. Admin: Review Overtime Claim
+    // 6. Admin: Review / Re-Edit Overtime Claim
     if ($action === 'admin_review_ot') {
         $claim_id = $_POST['claim_id'] ?? '';
         $status = $_POST['status'] ?? 'approved';
+        if (!in_array($status, ['approved', 'rejected'], true)) {
+            $status = 'approved';
+        }
         $approved_hours = floatval($_POST['approved_hours'] ?? 0);
         $admin_id = trim($_POST['admin_id'] ?? $staff_id);
 
@@ -308,28 +321,35 @@ try {
 
         if ($claimerRole === 'admin' && $reviewerRole !== 'super_admin') {
             echo json_encode([
-                "success" => false, 
-                "message" => "Unauthorized. Only a Super Admin can approve or reject an Admin's overtime claim."
+                "success" => false,
+                "message" => "Unauthorized. Only a Super Admin can approve, reject, or edit an Admin's overtime claim."
             ]);
             exit;
         }
 
+        if (array_key_exists('admin_note', $_POST)) {
+            $noteTrim = trim($_POST['admin_note']);
+            $admin_note = ($noteTrim !== '') ? $noteTrim : null;
+        } else {
+            $admin_note = $claim['admin_note'] ?? null;
+        }
+
         $hourly_rate = floatval($claim['hourly_rate'] ?? 15.00);
-        $total_amount = ($status === 'approved') ? ($approved_hours * $hourly_rate) : 0.00;
-        $final_hours = ($status === 'approved') ? $approved_hours : 0.00;
+        $final_hours = ($status === 'approved') ? max(0, $approved_hours) : 0.00;
+        $total_amount = ($status === 'approved') ? ($final_hours * $hourly_rate) : 0.00;
 
         $stmtUpdate = $pdo->prepare("
             UPDATE overtime_claims 
-            SET status = ?, ot_hours = ?, total_amount = ?, reviewed_by = ?, reviewed_at = NOW() 
+            SET status = ?, ot_hours = ?, total_amount = ?, admin_note = ?, reviewed_by = ?, reviewed_at = NOW() 
             WHERE id = ?
         ");
-        $stmtUpdate->execute([$status, $final_hours, $total_amount, $admin_id, $claim['id']]);
+        $stmtUpdate->execute([$status, $final_hours, $total_amount, $admin_note, $admin_id, $claim['id']]);
 
         $stmtAtt = $pdo->prepare("UPDATE attendance_records SET ot_hours = ? WHERE staff_id = ? AND work_date = ?");
         $stmtAtt->execute([$final_hours, $claim['staff_id'], $claim['claim_date']]);
 
         echo json_encode([
-            "success" => true, 
+            "success" => true,
             "message" => "Claim successfully updated in database."
         ]);
         exit;
