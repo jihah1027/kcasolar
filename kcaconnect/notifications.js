@@ -9,24 +9,24 @@
     }
   }
 
-  function getReadKey(staffId) {
-    return `kca_read_notifs_${staffId}`;
+  function getAuthHeaders() {
+    const token = sessionStorage.getItem("kca_token");
+    return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
-  function getReadIds(staffId) {
-    try {
-      return JSON.parse(localStorage.getItem(getReadKey(staffId)) || "[]");
-    } catch (e) {
-      return [];
-    }
-  }
+  function postNotifState(staffId, action, ids) {
+    if (!staffId || !ids || ids.length === 0) return;
+    const formData = new FormData();
+    formData.append("staff_id", staffId);
+    formData.append("action", action);
+    formData.append("ids", JSON.stringify(ids));
 
-  function markAsRead(staffId, ids) {
-    const existing = new Set(getReadIds(staffId));
-    ids.forEach((id) => existing.add(id));
-    // Keep storage tidy (last 100 read IDs)
-    const trimmed = Array.from(existing).slice(-100);
-    localStorage.setItem(getReadKey(staffId), JSON.stringify(trimmed));
+    fetch("../php/notifications.php", {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: formData,
+      keepalive: true,
+    }).catch(() => {});
   }
 
   function injectBellUI() {
@@ -64,13 +64,19 @@
       </button>
       <div
         class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-0 mt-2"
-        style="width: 320px; max-width: 90vw; overflow: hidden; z-index: 1080;"
+        style="width: 330px; max-width: 90vw; overflow: hidden; z-index: 1080;"
       >
-        <div class="d-flex justify-content-between align-items-center px-3 py-2 bg-light border-bottom">
-          <span class="fw-bold small text-dark"><i class="bi bi-bell me-1 text-primary"></i>Notifications</span>
-          <button type="button" id="kcaMarkAllReadBtn" class="btn btn-link btn-sm p-0 text-decoration-none small fw-semibold">
-            Mark all read
-          </button>
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 bg-light border-bottom gap-2">
+          <span class="fw-bold small text-dark text-nowrap"><i class="bi bi-bell me-1 text-primary"></i>Notifications</span>
+          <div class="d-flex align-items-center gap-2 text-nowrap">
+            <button type="button" id="kcaMarkAllReadBtn" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold" style="font-size: 0.76rem;">
+              Mark all read
+            </button>
+            <span class="text-muted" style="font-size: 0.75rem;">|</span>
+            <button type="button" id="kcaClearAllBtn" class="btn btn-link btn-sm p-0 text-decoration-none text-danger fw-semibold" style="font-size: 0.76rem;">
+              Clear all
+            </button>
+          </div>
         </div>
         <div id="kcaNotifList" style="max-height: 340px; overflow-y: auto;">
           <div class="text-center text-muted small py-4">Loading notifications...</div>
@@ -89,8 +95,7 @@
     const listEl = document.getElementById("kcaNotifList");
     if (!badgeEl || !listEl) return;
 
-    const readIds = new Set(getReadIds(staffId));
-    const unreadCount = latestNotifs.filter((n) => !readIds.has(n.id)).length;
+    const unreadCount = latestNotifs.filter((n) => !n.is_read).length;
 
     if (unreadCount > 0) {
       badgeEl.innerText = unreadCount > 99 ? "99+" : unreadCount;
@@ -106,27 +111,54 @@
 
     listEl.innerHTML = "";
     latestNotifs.forEach((n) => {
-      const isUnread = !readIds.has(n.id);
-      const item = document.createElement("a");
-      item.href = n.link || "#";
-      item.className = `d-flex align-items-start gap-2 px-3 py-2 border-bottom text-decoration-none ${
+      const isUnread = !n.is_read;
+      const row = document.createElement("div");
+      row.className = `d-flex align-items-start border-bottom ${
         isUnread ? "bg-primary-subtle bg-opacity-25" : "bg-white"
       }`;
-      item.innerHTML = `
+
+      const link = document.createElement("a");
+      link.href = n.link || "#";
+      link.className =
+        "d-flex align-items-start gap-2 ps-3 pe-1 py-2 text-decoration-none flex-grow-1";
+      link.style.minWidth = "0";
+      link.innerHTML = `
         <i class="bi ${n.icon || "bi-info-circle text-primary"} fs-5 mt-1"></i>
         <div class="flex-grow-1" style="min-width: 0;">
-          <div class="d-flex justify-content-between align-items-center gap-1">
+          <div class="d-flex align-items-center gap-1">
             <strong class="text-dark small text-truncate">${n.title}</strong>
-            ${isUnread ? '<span class="badge bg-danger rounded-circle p-1" style="width:7px;height:7px;"></span>' : ""}
+            ${isUnread ? '<span class="badge bg-danger rounded-circle p-1 flex-shrink-0" style="width:7px;height:7px;"></span>' : ""}
           </div>
           <div class="text-secondary" style="font-size: 0.78rem; line-height: 1.35;">${n.message}</div>
           <div class="text-muted mt-1" style="font-size: 0.7rem;">${n.time || ""}</div>
         </div>
       `;
-      item.addEventListener("click", () => {
-        markAsRead(staffId, [n.id]);
+      link.addEventListener("click", () => {
+        if (!n.is_read) {
+          n.is_read = true;
+          postNotifState(staffId, "mark_read", [n.id]);
+        }
       });
-      listEl.appendChild(item);
+
+      const dismissBtn = document.createElement("button");
+      dismissBtn.type = "button";
+      dismissBtn.className =
+        "btn btn-sm border-0 text-muted px-2 py-2 flex-shrink-0 shadow-none";
+      dismissBtn.title = "Dismiss";
+      dismissBtn.setAttribute("aria-label", "Dismiss notification");
+      dismissBtn.innerHTML =
+        '<i class="bi bi-x-lg" style="font-size: 0.72rem;"></i>';
+      dismissBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        latestNotifs = latestNotifs.filter((item) => item.id !== n.id);
+        renderNotifications(staffId);
+        postNotifState(staffId, "dismiss", [n.id]);
+      });
+
+      row.appendChild(link);
+      row.appendChild(dismissBtn);
+      listEl.appendChild(row);
     });
   }
 
@@ -138,6 +170,7 @@
 
     fetch(
       `../php/notifications.php?staff_id=${encodeURIComponent(staffId)}&_t=${Date.now()}`,
+      { headers: getAuthHeaders() },
     )
       .then((res) => res.json())
       .then((data) => {
@@ -158,11 +191,22 @@
     const markBtn = document.getElementById("kcaMarkAllReadBtn");
     if (markBtn) {
       markBtn.addEventListener("click", () => {
-        markAsRead(
-          staffId,
-          latestNotifs.map((n) => n.id),
-        );
+        const unreadIds = latestNotifs
+          .filter((n) => !n.is_read)
+          .map((n) => n.id);
+        latestNotifs.forEach((n) => (n.is_read = true));
         renderNotifications(staffId);
+        postNotifState(staffId, "mark_read", unreadIds);
+      });
+    }
+
+    const clearBtn = document.getElementById("kcaClearAllBtn");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        const idsToDismiss = latestNotifs.map((n) => n.id);
+        latestNotifs = [];
+        renderNotifications(staffId);
+        postNotifState(staffId, "dismiss", idsToDismiss);
       });
     }
 

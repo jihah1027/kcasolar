@@ -6,7 +6,7 @@ header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 
 require_once 'db.php';
 
-// Resolve active user via bearer token, session, or GET param
+// Resolve active user via bearer token, session, POST, or GET
 $headers = function_exists('getallheaders') ? getallheaders() : [];
 $authHeader = $headers['Authorization'] ?? $headers['authorization'] ?? $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
 $staff_id = '';
@@ -22,7 +22,7 @@ if (preg_match('/Bearer\s(\S+)/', $authHeader, $matches)) {
 }
 
 if (empty($staff_id)) {
-    $staff_id = trim($_SESSION['staff_id'] ?? $_GET['staff_id'] ?? '');
+    $staff_id = trim($_SESSION['staff_id'] ?? $_POST['staff_id'] ?? $_GET['staff_id'] ?? '');
 }
 
 if (empty($staff_id)) {
@@ -32,6 +32,53 @@ if (empty($staff_id)) {
 }
 
 try {
+    // Auto-create per-user notification state table (syncs read/dismissed across devices)
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS notification_states (
+            staff_id VARCHAR(50) NOT NULL,
+            notif_id VARCHAR(100) NOT NULL,
+            state ENUM('read', 'dismissed') NOT NULL DEFAULT 'read',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (staff_id, notif_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ");
+
+    // Handle POST actions: mark_read or dismiss
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $action = trim($_POST['action'] ?? '');
+        $rawIds = $_POST['ids'] ?? '[]';
+        $ids = json_decode($rawIds, true);
+
+        if (!in_array($action, ['mark_read', 'dismiss'], true) || !is_array($ids)) {
+            echo json_encode(["success" => false, "message" => "Invalid action or IDs."]);
+            exit;
+        }
+
+        $cleanIds = array_values(array_filter(array_map('trim', $ids)));
+        if (!empty($cleanIds)) {
+            if ($action === 'dismiss') {
+                $stmtSave = $pdo->prepare("
+                    INSERT INTO notification_states (staff_id, notif_id, state)
+                    VALUES (?, ?, 'dismissed')
+                    ON DUPLICATE KEY UPDATE state = 'dismissed'
+                ");
+            } else {
+                $stmtSave = $pdo->prepare("
+                    INSERT INTO notification_states (staff_id, notif_id, state)
+                    VALUES (?, ?, 'read')
+                    ON DUPLICATE KEY UPDATE state = IF(state = 'dismissed', 'dismissed', 'read')
+                ");
+            }
+
+            foreach ($cleanIds as $nid) {
+                $stmtSave->execute([$staff_id, substr($nid, 0, 100)]);
+            }
+        }
+
+        echo json_encode(["success" => true]);
+        exit;
+    }
+
     $stmtUser = $pdo->prepare("SELECT staff_id, full_name, role FROM users WHERE staff_id = ? LIMIT 1");
     $stmtUser->execute([$staff_id]);
     $user = $stmtUser->fetch(PDO::FETCH_ASSOC);
@@ -46,15 +93,30 @@ try {
     $notifications = [];
 
     if ($role === 'admin' || $role === 'super_admin') {
-        // 1. Pending Overtime Claims
-        $stmtOt = $pdo->query("
-            SELECT c.id, c.claim_code, c.staff_id, u.full_name, c.ot_hours, c.claim_date, c.created_at
-            FROM overtime_claims c
-            LEFT JOIN users u ON c.staff_id = u.staff_id
-            WHERE c.status = 'pending'
-            ORDER BY c.id DESC
-            LIMIT 10
-        ");
+        // 1. Pending Overtime Claims (Regular Admins only see staff/intern claims they can approve)
+        if ($role === 'super_admin') {
+            $stmtOt = $pdo->prepare("
+                SELECT c.id, c.claim_code, c.staff_id, u.full_name, c.ot_hours, c.claim_date, c.created_at
+                FROM overtime_claims c
+                LEFT JOIN users u ON c.staff_id = u.staff_id
+                WHERE c.status = 'pending'
+                ORDER BY c.id DESC
+                LIMIT 10
+            ");
+            $stmtOt->execute();
+        } else {
+            $stmtOt = $pdo->prepare("
+                SELECT c.id, c.claim_code, c.staff_id, u.full_name, c.ot_hours, c.claim_date, c.created_at
+                FROM overtime_claims c
+                LEFT JOIN users u ON c.staff_id = u.staff_id
+                WHERE c.status = 'pending'
+                  AND COALESCE(u.role, 'staff') NOT IN ('admin', 'super_admin')
+                  AND c.staff_id != ?
+                ORDER BY c.id DESC
+                LIMIT 10
+            ");
+            $stmtOt->execute([$staff_id]);
+        }
         foreach ($stmtOt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $notifications[] = [
                 "id" => "adm_ot_" . $row['id'],
@@ -66,15 +128,30 @@ try {
             ];
         }
 
-        // 2. Pending Leave Applications
-        $stmtLeave = $pdo->query("
-            SELECT l.id, l.staff_id, u.full_name, l.leave_type, l.total_days, l.start_date, l.created_at
-            FROM leave_applications l
-            LEFT JOIN users u ON l.staff_id = u.staff_id
-            WHERE l.status = 'pending'
-            ORDER BY l.id DESC
-            LIMIT 10
-        ");
+        // 2. Pending Leave Applications (Regular Admins only see staff/intern requests they can approve)
+        if ($role === 'super_admin') {
+            $stmtLeave = $pdo->prepare("
+                SELECT l.id, l.staff_id, u.full_name, l.leave_type, l.total_days, l.start_date, l.created_at
+                FROM leave_applications l
+                LEFT JOIN users u ON l.staff_id = u.staff_id
+                WHERE l.status = 'pending'
+                ORDER BY l.id DESC
+                LIMIT 10
+            ");
+            $stmtLeave->execute();
+        } else {
+            $stmtLeave = $pdo->prepare("
+                SELECT l.id, l.staff_id, u.full_name, l.leave_type, l.total_days, l.start_date, l.created_at
+                FROM leave_applications l
+                LEFT JOIN users u ON l.staff_id = u.staff_id
+                WHERE l.status = 'pending'
+                  AND COALESCE(u.role, 'staff') NOT IN ('admin', 'super_admin')
+                  AND l.staff_id != ?
+                ORDER BY l.id DESC
+                LIMIT 10
+            ");
+            $stmtLeave->execute([$staff_id]);
+        }
         foreach ($stmtLeave->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $notifications[] = [
                 "id" => "adm_lv_" . $row['id'],
@@ -127,8 +204,55 @@ try {
                 "icon" => "bi-exclamation-triangle-fill text-danger"
             ];
         }
-    } else {
 
+        // 5. Regular Admin's Own OT & Leave Decisions (Last 7 Days)
+        if ($role === 'admin') {
+            $stmtMyOt = $pdo->prepare("
+                SELECT id, claim_date, ot_hours, status, reviewed_at
+                FROM overtime_claims
+                WHERE staff_id = ?
+                  AND status IN ('approved', 'rejected')
+                  AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+                ORDER BY reviewed_at DESC
+                LIMIT 5
+            ");
+            $stmtMyOt->execute([$staff_id]);
+            foreach ($stmtMyOt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $isApproved = $row['status'] === 'approved';
+                $notifications[] = [
+                    "id" => "adm_my_ot_" . $row['id'] . "_" . $row['status'],
+                    "title" => $isApproved ? "Your OT Claim Approved" : "Your OT Claim Rejected",
+                    "message" => "Your OT on " . date('d/m/Y', strtotime($row['claim_date'])) . " (" . number_format((float)$row['ot_hours'], 1) . " hrs) was " . $row['status'] . ".",
+                    "time" => date('d/m, h:i A', strtotime($row['reviewed_at'])),
+                    "link" => "admin-ot.html",
+                    "icon" => $isApproved ? "bi-check-circle-fill text-success" : "bi-x-circle-fill text-danger"
+                ];
+            }
+
+            $stmtMyLv = $pdo->prepare("
+                SELECT id, leave_type, start_date, status, admin_reply, reviewed_at
+                FROM leave_applications
+                WHERE staff_id = ?
+                  AND status IN ('approved', 'rejected')
+                  AND reviewed_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+                ORDER BY reviewed_at DESC
+                LIMIT 5
+            ");
+            $stmtMyLv->execute([$staff_id]);
+            foreach ($stmtMyLv->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $isApproved = $row['status'] === 'approved';
+                $note = !empty($row['admin_reply']) ? " Note: " . $row['admin_reply'] : "";
+                $notifications[] = [
+                    "id" => "adm_my_lv_" . $row['id'] . "_" . $row['status'],
+                    "title" => $isApproved ? "Your Leave Approved" : "Your Leave Rejected",
+                    "message" => strtoupper($row['leave_type']) . " leave (" . date('d/m/Y', strtotime($row['start_date'])) . ") was " . $row['status'] . "." . $note,
+                    "time" => date('d/m, h:i A', strtotime($row['reviewed_at'])),
+                    "link" => "admin-leave.html",
+                    "icon" => $isApproved ? "bi-calendar-check-fill text-success" : "bi-calendar-x-fill text-danger"
+                ];
+            }
+        }
+    } else {
         // STAFF / INTERN NOTIFICATIONS
         // 1. Active Off-Site Dispatch Today
         $stmtPerm = $pdo->prepare("
@@ -217,10 +341,28 @@ try {
         }
     }
 
+    // Apply this user's saved read/dismissed states from MySQL
+    $stmtStates = $pdo->prepare("SELECT notif_id, state FROM notification_states WHERE staff_id = ?");
+    $stmtStates->execute([$staff_id]);
+    $stateMap = [];
+    foreach ($stmtStates->fetchAll(PDO::FETCH_ASSOC) as $st) {
+        $stateMap[$st['notif_id']] = $st['state'];
+    }
+
+    $visibleNotifications = [];
+    foreach ($notifications as $n) {
+        $st = $stateMap[$n['id']] ?? null;
+        if ($st === 'dismissed') {
+            continue;
+        }
+        $n['is_read'] = ($st === 'read');
+        $visibleNotifications[] = $n;
+    }
+
     echo json_encode([
         "success" => true,
-        "count" => count($notifications),
-        "notifications" => $notifications
+        "count" => count($visibleNotifications),
+        "notifications" => $visibleNotifications
     ]);
 } catch (PDOException $e) {
     http_response_code(500);

@@ -39,6 +39,7 @@ try {
     $today       = date('Y-m-d');
     $currentTime = date('H:i');
     $curYear     = intval(date('Y'));
+    $unlimitedALStaff = ['ADM-01', 'ADM-02'];
 
     // Helper: Ensure a quota record exists for a staff member for the given year
     function ensureLeaveEntitlement($pdo, $staff_id, $year, $role) {
@@ -56,7 +57,9 @@ try {
 
     // 1. Staff / Admin: Fetch personal leave balances & history
     if ($action === 'get_staff_leave') {
-        $staff_id = trim($_GET['staff_id'] ?? $active_staff_id);
+        $staff_id = ($active_role === 'admin' || $active_role === 'super_admin')
+            ? trim($_GET['staff_id'] ?? $active_staff_id)
+            : $active_staff_id;
 
         $stmtUser = $pdo->prepare("SELECT role, full_name, department FROM users WHERE staff_id = ? LIMIT 1");
         $stmtUser->execute([$staff_id]);
@@ -87,7 +90,8 @@ try {
         $stmtUnpaid->execute([$staff_id, $curYear]);
         $unpaidTaken = floatval($stmtUnpaid->fetchColumn());
 
-        $alLeft = max(0, floatval($entitlement['annual_total']) - floatval($entitlement['annual_used']));
+        $isUnlimitedAL = in_array(strtoupper($staff_id), $unlimitedALStaff, true);
+        $alLeft = $isUnlimitedAL ? null : max(0, floatval($entitlement['annual_total']) - floatval($entitlement['annual_used']));
         $mcLeft = max(0, floatval($entitlement['mc_total']) - floatval($entitlement['mc_used']));
         $elLeft = max(0, floatval($entitlement['emergency_total']) - floatval($entitlement['emergency_used']));
 
@@ -108,6 +112,7 @@ try {
             "success"      => true,
             "current_year" => $curYear,
             "role"         => $role,
+            "unlimited_al" => $isUnlimitedAL,
             "entitlement"  => $entitlement,
             "balances"     => [
                 "annual_left"    => $alLeft,
@@ -126,7 +131,6 @@ try {
         $leave_type = trim($_POST['leave_type'] ?? 'annual');
         $start_date = trim($_POST['start_date'] ?? '');
         $end_date   = trim($_POST['end_date'] ?? '');
-        $total_days = floatval($_POST['total_days'] ?? 1.0);
         $reason     = trim($_POST['reason'] ?? '');
 
         if (empty($start_date) || empty($end_date) || empty($reason)) {
@@ -134,13 +138,25 @@ try {
             exit;
         }
 
-        if ($active_role === 'super_admin') {
-            echo json_encode(["success" => false, "message" => "Super Admins do not need to submit formal leave applications."]);
+        if ($end_date < $start_date) {
+            echo json_encode(["success" => false, "message" => "End Date cannot be earlier than Start Date."]);
             exit;
         }
 
-        if ($active_role === 'admin' && $leave_type === 'annual') {
-            echo json_encode(["success" => false, "message" => "Admins are entitled to MC and Emergency Leave only (0 Annual Leave)."]);
+        // Recalculate working days securely on the server (excluding Sundays)
+        $calcDays = 0;
+        $curTs = strtotime($start_date);
+        $endTs = strtotime($end_date);
+        while ($curTs <= $endTs) {
+            if (intval(date('w', $curTs)) !== 0) {
+                $calcDays++;
+            }
+            $curTs = strtotime('+1 day', $curTs);
+        }
+        $total_days = $calcDays === 0 ? 1.0 : floatval($calcDays);
+
+        if ($active_role === 'super_admin') {
+            echo json_encode(["success" => false, "message" => "Super Admins do not need to submit formal leave applications."]);
             exit;
         }
 
@@ -242,7 +258,7 @@ try {
         $stmtRoster->execute([$curYear, $curYear]);
         $roster = $stmtRoster->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        echo json_encode(["success" => true, "current_year" => $curYear, "applications" => $applications, "roster" => $roster]);
+        echo json_encode(["success" => true, "current_year" => $curYear, "unlimited_al_ids" => $unlimitedALStaff, "applications" => $applications, "roster" => $roster]);
         exit;
     }
 
@@ -269,11 +285,15 @@ try {
             echo json_encode(["success" => false, "message" => "Application not found."]); exit;
         }
 
-        if ($app['applicant_role'] === 'admin' && $active_role !== 'super_admin') {
+        if ($app['status'] !== 'pending') {
+            echo json_encode(["success" => false, "message" => "This application has already been " . $app['status'] . "."]); exit;
+        }
+
+        if (in_array($app['applicant_role'], ['admin', 'super_admin'], true) && $active_role !== 'super_admin') {
             echo json_encode(["success" => false, "message" => "Unauthorized. Only Super Admins can verify an Admin's leave request."]); exit;
         }
 
-        $days = floatval($app['total_days']); 
+        $days = floatval($app['total_days']);
         $staff = $app['staff_id']; 
         $appYear = intval(substr($app['start_date'], 0, 4)); 
         $reqType = $app['leave_type'];
@@ -286,7 +306,8 @@ try {
 
         $mcBal = $bal ? max(0, floatval($bal['mc_total']) - floatval($bal['mc_used'])) : 0;
         $elBal = $bal ? max(0, floatval($bal['emergency_total']) - floatval($bal['emergency_used'])) : 0;
-        $alBal = $bal ? max(0, floatval($bal['annual_total']) - floatval($bal['annual_used'])) : 0;
+        $isUnlimitedAL = in_array(strtoupper($staff), $unlimitedALStaff, true);
+        $alBal = $isUnlimitedAL ? 9999 : ($bal ? max(0, floatval($bal['annual_total']) - floatval($bal['annual_used'])) : 0);
         $deductedFrom = null;
 
         if ($decision === 'approved') {
@@ -365,7 +386,7 @@ try {
         if (($targetRole === 'admin' || $targetRole === 'super_admin') && $active_role !== 'super_admin') {
             echo json_encode(["success" => false, "message" => "Unauthorized. Only Super Admins can modify an Admin's quota."]); exit;
         }
-        if ($targetRole === 'admin' || $targetRole === 'super_admin') $annual_total = 0.0;
+        if ($targetRole === 'super_admin') $annual_total = 0.0;
 
         ensureLeaveEntitlement($pdo, $target_staff_id, $target_year, $targetRole);
 
@@ -395,7 +416,7 @@ try {
 
         if (!$app) { echo json_encode(["success" => false, "message" => "Leave record not found."]); exit; }
 
-        if($app['applicant_role'] === 'admin' && $active_role !== 'super_admin') {
+        if (in_array($app['applicant_role'], ['admin', 'super_admin'], true) && $active_role !== 'super_admin') {
             echo json_encode(["success" => false, "message" => "Only Super Admin can delete an Admin's leave record."]); exit;
         }
 
@@ -403,7 +424,7 @@ try {
         $days = floatval($app['total_days']); $staff = $app['staff_id']; $appYear = intval(substr($app['start_date'], 0, 4));
         $refundedText = "";
 
-        if (!empty($deductedFrom) && $deductedFrom !== 'unpaid' && $days > 0) {
+        if (in_array($deductedFrom, ['annual', 'mc', 'emergency'], true) && $days > 0) {
             $pdo->prepare("UPDATE leave_entitlements SET {$deductedFrom}_used = GREATEST(0, {$deductedFrom}_used - ?) WHERE staff_id = ? AND year = ?")
                 ->execute([$days, $staff, $appYear]);
             $refundedText = " ({$days} day(s) returned to " . strtoupper($deductedFrom) . " balance)";
@@ -417,6 +438,36 @@ try {
         $pdo->prepare("DELETE FROM leave_applications WHERE id = ?")->execute([$app_id]);
 
         echo json_encode(["success" => true, "message" => "Leave record deleted" . $refundedText . "."]);
+        exit;
+    }
+
+    // Staff / Intern / Admin: Cancel own pending leave application
+    if ($action === 'cancel_my_leave') {
+        $app_id = intval($_POST['app_id'] ?? 0);
+        if (!$app_id) {
+            echo json_encode(["success" => false, "message" => "Application ID required."]); exit;
+        }
+
+        $stmtApp = $pdo->prepare("SELECT * FROM leave_applications WHERE id = ? AND staff_id = ? LIMIT 1");
+        $stmtApp->execute([$app_id, $active_staff_id]);
+        $app = $stmtApp->fetch(PDO::FETCH_ASSOC);
+
+        if (!$app) {
+            echo json_encode(["success" => false, "message" => "Leave application not found."]); exit;
+        }
+
+        if ($app['status'] !== 'pending') {
+            echo json_encode(["success" => false, "message" => "Only pending leave applications can be cancelled."]); exit;
+        }
+
+        if (!empty($app['attachment_name'])) {
+            $filePath = __DIR__ . '/../uploads/leave/' . $app['attachment_name'];
+            if (file_exists($filePath)) @unlink($filePath);
+        }
+
+        $pdo->prepare("DELETE FROM leave_applications WHERE id = ? AND staff_id = ?")->execute([$app_id, $active_staff_id]);
+
+        echo json_encode(["success" => true, "message" => "Leave application {$app['application_code']} has been cancelled."]);
         exit;
     }
 

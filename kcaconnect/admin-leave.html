@@ -335,10 +335,36 @@
         </div>
       </div>
 
-      <!-- PERSONAL BALANCE METER CARDS (Admin MC, EL, Unpaid Only) -->
+      <!-- PERSONAL BALANCE METER CARDS (Admin AL, MC, EL, Unpaid) -->
       <div class="row g-3 mb-4 mb-md-5" id="adminBalanceRow">
-        <!-- 1. Medical Leave (MC) -->
-        <div class="col-12 col-md-4">
+        <!-- 1. Annual Leave (AL) -->
+        <div class="col-6 col-lg-3">
+          <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <div class="text-muted small fw-semibold">
+                  Annual Leave (AL)
+                </div>
+                <h3 class="fw-bold mb-0 mt-1 text-tnb-blue" id="statAdminAL">
+                  --
+                </h3>
+              </div>
+              <div class="icon-box bg-primary-subtle text-tnb-blue">
+                <i class="bi bi-calendar-check"></i>
+              </div>
+            </div>
+            <div
+              class="text-muted small"
+              id="statAdminALSubtitle"
+              style="font-size: 0.78rem"
+            >
+              Loading quota...
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Medical Leave (MC) -->
+        <div class="col-6 col-lg-3">
           <div class="stat-card">
             <div class="d-flex justify-content-between align-items-start mb-2">
               <div>
@@ -363,8 +389,8 @@
           </div>
         </div>
 
-        <!-- 2. Emergency Leave (EL) -->
-        <div class="col-12 col-md-4">
+        <!-- 3. Emergency Leave (EL) -->
+        <div class="col-6 col-lg-3">
           <div class="stat-card">
             <div class="d-flex justify-content-between align-items-start mb-2">
               <div>
@@ -392,8 +418,8 @@
           </div>
         </div>
 
-        <!-- 3. Unpaid Leave Taken -->
-        <div class="col-12 col-md-4">
+        <!-- 4. Unpaid Leave Taken -->
+        <div class="col-6 col-lg-3">
           <div class="stat-card">
             <div class="d-flex justify-content-between align-items-start mb-2">
               <div>
@@ -445,7 +471,7 @@
                 onclick="setQueueFilter('pending')"
                 class="dispatch-pill-btn active-all"
               >
-                Pending Review (<span id="countPending">0</span>)
+                Pending Leave (<span id="countPending">0</span>)
               </button>
               <button
                 type="button"
@@ -453,7 +479,7 @@
                 onclick="setQueueFilter('approved')"
                 class="dispatch-pill-btn"
               >
-                Approved Claims (<span id="countApproved">0</span>)
+                Approved Leave (<span id="countApproved">0</span>)
               </button>
               <button
                 type="button"
@@ -461,7 +487,7 @@
                 onclick="setQueueFilter('rejected')"
                 class="dispatch-pill-btn"
               >
-                Rejected Claims (<span id="countRejected">0</span>)
+                Rejected Leave (<span id="countRejected">0</span>)
               </button>
               <button
                 type="button"
@@ -474,7 +500,32 @@
             </div>
 
             <div class="d-flex align-items-center gap-2 flex-wrap">
-              <div class="position-relative" style="width: 250px">
+              <!-- Month Filter -->
+              <input
+                type="month"
+                id="leaveMonthFilter"
+                onchange="renderQueue()"
+                class="form-control form-control-sm border rounded-2"
+                style="width: 155px"
+                title="Filter by Month (clear to show all)"
+              />
+
+              <!-- Leave Type Filter -->
+              <select
+                id="leaveTypeFilter"
+                onchange="renderQueue()"
+                class="form-select form-select-sm border rounded-2"
+                style="width: 145px"
+              >
+                <option value="all" selected>All Types</option>
+                <option value="annual">Annual (AL)</option>
+                <option value="mc">Medical (MC)</option>
+                <option value="emergency">Emergency (EL)</option>
+                <option value="unpaid">Unpaid</option>
+              </select>
+
+              <!-- Search Box -->
+              <div class="position-relative" style="width: 220px">
                 <input
                   type="text"
                   id="leaveSearchInput"
@@ -574,8 +625,21 @@
               </div>
             </div>
 
-            <div class="d-flex align-items-center gap-2 mt-3 mt-md-0">
-              <div class="position-relative" style="width: 250px">
+            <div class="d-flex align-items-center gap-2 flex-wrap mt-3 mt-md-0">
+              <!-- Department Filter -->
+              <select
+                id="quotaDeptFilter"
+                onchange="renderQuotaTable()"
+                class="form-select form-select-sm border rounded-2"
+                style="width: 185px"
+              >
+                <option value="all" selected>All Departments</option>
+                <option value="Operation and Support">Operation and Support</option>
+                <option value="Technical">Technical</option>
+                <option value="Intern">Intern</option>
+              </select>
+
+              <div class="position-relative" style="width: 220px">
                 <input
                   type="text"
                   id="quotaSearchInput"
@@ -649,8 +713,7 @@
               <div class="alert alert-warning py-2 px-3 small mb-3 rounded-2">
                 <i class="bi bi-shield-lock-fill me-1"></i>
                 Admin leave is verified strictly by
-                <strong>Super Admin</strong>. Admins have 0 Annual Leave
-                entitlement.
+                <strong>Super Admin</strong>.
               </div>
 
               <!-- Leave Type -->
@@ -665,6 +728,7 @@
                   required
                   onchange="handleAdminLeaveTypeChange()"
                 >
+                  <option value="annual">Annual Leave (AL)</option>
                   <option value="mc" selected>
                     Medical Leave (MC - 14 Days)
                   </option>
@@ -1227,12 +1291,13 @@
             </div>
             <h5
               class="fw-bold mb-2 text-dark"
+              id="deleteLeaveTitle"
               style="font-family: var(--font-headings)"
             >
               Delete Leave Record?
             </h5>
             <p
-              class="text-secondary small mb-4"
+              class="text-secondary small mb-3"
               id="deleteLeaveMessage"
               style="line-height: 1.5"
             >
@@ -1464,6 +1529,11 @@
       let currentDirectoryView = "balances";
       let activeYear = 2026;
       let activeAdmin = null;
+      let unlimitedALIds = ["ADM-01", "ADM-02"];
+
+      function isUnlimitedAL(staffId) {
+        return unlimitedALIds.includes(String(staffId || "").toUpperCase());
+      }
 
       // Helper for Token Authorization Headers
       function getAuthHeaders() {
@@ -1571,6 +1641,20 @@
             const b = data.balances || {};
             const ent = data.entitlement || {};
 
+            const alEl = document.getElementById("statAdminAL");
+            const alSubEl = document.getElementById("statAdminALSubtitle");
+            if (data.unlimited_al || isUnlimitedAL(adminStaffId)) {
+              if (alEl) alEl.innerText = "Unlimited";
+              if (alSubEl) {
+                alSubEl.innerText = `Used ${ent.annual_used || 0} Days`;
+              }
+            } else {
+              if (alEl) alEl.innerText = `${b.annual_left || 0} Days`;
+              if (alSubEl) {
+                alSubEl.innerText = `Used ${ent.annual_used || 0} of ${ent.annual_total || 0} Days`;
+              }
+            }
+
             document.getElementById("statAdminMC").innerText =
               `${b.mc_left || 0} Days`;
             document.getElementById("statAdminMCSubtitle").innerText =
@@ -1612,6 +1696,11 @@
 
             activeYear = data.current_year || 2026;
             document.getElementById("quotaYearBadge").innerText = activeYear;
+            if (Array.isArray(data.unlimited_al_ids)) {
+              unlimitedALIds = data.unlimited_al_ids.map((id) =>
+                String(id).toUpperCase(),
+              );
+            }
             realApplications = data.applications || [];
             masterRoster = data.roster || [];
 
@@ -1635,6 +1724,11 @@
           .getElementById("leaveSearchInput")
           .value.toLowerCase()
           .trim();
+        const monthFilter = (
+          document.getElementById("leaveMonthFilter")?.value || ""
+        ).trim();
+        const typeFilter =
+          document.getElementById("leaveTypeFilter")?.value || "all";
 
         desktopTbody.innerHTML = "";
         mobileContainer.innerHTML = "";
@@ -1663,6 +1757,16 @@
             if (item.staff_id !== myStaffId) return false;
           } else {
             if (item.status !== currentQueueFilter) return false;
+          }
+
+          if (typeFilter !== "all" && item.leave_type !== typeFilter) {
+            return false;
+          }
+
+          if (monthFilter) {
+            const matchStart = (item.start_date || "").startsWith(monthFilter);
+            const matchEnd = (item.end_date || "").startsWith(monthFilter);
+            if (!matchStart && !matchEnd) return false;
           }
 
           if (searchQuery) {
@@ -1704,11 +1808,15 @@
               );
               balanceDisplay = `<span class="badge bg-warning-subtle text-warning-emphasis border">${left}d EL left</span>`;
             } else if (item.leave_type === "annual") {
-              const left = Math.max(
-                0,
-                parseFloat(item.annual_total) - parseFloat(item.annual_used),
-              );
-              balanceDisplay = `<span class="badge bg-primary-subtle text-primary border">${left}d AL left</span>`;
+              if (isUnlimitedAL(item.staff_id)) {
+                balanceDisplay = `<span class="badge bg-primary-subtle text-primary border">Unlimited AL</span>`;
+              } else {
+                const left = Math.max(
+                  0,
+                  parseFloat(item.annual_total) - parseFloat(item.annual_used),
+                );
+                balanceDisplay = `<span class="badge bg-primary-subtle text-primary border">${left}d AL left</span>`;
+              }
             } else {
               balanceDisplay = `<span class="badge bg-secondary-subtle text-muted border">Unpaid</span>`;
             }
@@ -1751,10 +1859,17 @@
 
             // Admin leave verified by Super Admin
             if (isClaimerAdmin && !isSuperAdmin) {
+              const cancelSelfBtn =
+                item.staff_id === myStaffId
+                  ? `<button type="button" onclick="openCancelMyLeaveModal(${item.id})" class="btn btn-sm btn-outline-danger fw-bold py-1 px-2 rounded-2" style="font-size: 0.75rem;" title="Cancel My Pending Leave">Cancel</button>`
+                  : "";
               actionCell = `
-                <span class="badge bg-secondary-subtle text-secondary border px-2 py-1" style="font-size: 0.72rem;">
-                  <i class="bi bi-shield-lock me-1"></i>Super Admin Review
-                </span>
+                <div class="d-flex justify-content-center align-items-center gap-1 flex-wrap">
+                  <span class="badge bg-secondary-subtle text-secondary border px-2 py-1" style="font-size: 0.72rem;">
+                    <i class="bi bi-shield-lock me-1"></i>Super Admin Review
+                  </span>
+                  ${cancelSelfBtn}
+                </div>
               `;
             } else {
               actionCell = `
@@ -1842,17 +1957,18 @@
 
       function setQueueFilter(filterType) {
         currentQueueFilter = filterType;
-        document.getElementById("pillPending").className =
-          "dispatch-pill-btn" + (filterType === "pending" ? " active-all" : "");
-        document.getElementById("pillApproved").className =
-          "dispatch-pill-btn" +
-          (filterType === "approved" ? " active-all" : "");
-        document.getElementById("pillRejected").className =
-          "dispatch-pill-btn" +
-          (filterType === "rejected" ? " active-all" : "");
-        document.getElementById("pillMyRequests").className =
-          "dispatch-pill-btn" +
-          (filterType === "my_requests" ? " active-all" : "");
+        document
+          .getElementById("pillPending")
+          .classList.toggle("active-all", filterType === "pending");
+        document
+          .getElementById("pillApproved")
+          .classList.toggle("active-all", filterType === "approved");
+        document
+          .getElementById("pillRejected")
+          .classList.toggle("active-all", filterType === "rejected");
+        document
+          .getElementById("pillMyRequests")
+          .classList.toggle("active-all", filterType === "my_requests");
 
         const headerTitle = document.getElementById("leaveQueueHeaderTitle");
         if (filterType === "pending")
@@ -1887,11 +2003,23 @@
           .getElementById("quotaSearchInput")
           .value.toLowerCase()
           .trim();
+        const deptFilter =
+          document.getElementById("quotaDeptFilter")?.value || "all";
         tbody.innerHTML = "";
 
         const isSuperAdmin = activeAdmin.role === "super_admin";
 
         const filtered = masterRoster.filter((u) => {
+          if (deptFilter !== "all") {
+            const userDept = (u.department || "").toLowerCase();
+            if (deptFilter === "Intern") {
+              if (u.applicant_role !== "intern" && !userDept.includes("intern"))
+                return false;
+            } else if (userDept !== deptFilter.toLowerCase()) {
+              return false;
+            }
+          }
+
           if (query) {
             const matchText =
               `${u.staff_id} ${u.staff_name || ""} ${u.department || ""}`.toLowerCase();
@@ -1935,10 +2063,14 @@
         // 2. Render dynamic table rows
         filtered.forEach((u) => {
           const isAdm = u.applicant_role === "admin";
+          const isIntern = u.applicant_role === "intern";
           const roleBadge = isAdm
             ? `<span class="badge bg-dark text-white ms-1" style="font-size: 0.68rem;">ADMIN</span>`
-            : `<span class="badge bg-light text-dark border ms-1" style="font-size: 0.68rem;">STAFF</span>`;
+            : isIntern
+              ? `<span class="badge bg-info-subtle text-info-emphasis border ms-1" style="font-size: 0.68rem;">INTERN</span>`
+              : `<span class="badge bg-light text-dark border ms-1" style="font-size: 0.68rem;">STAFF</span>`;
 
+          const isUnlim = isUnlimitedAL(u.staff_id);
           const alTotal = parseFloat(u.annual_total || 0);
           const alUsed = parseFloat(u.annual_used || 0);
           const alLeft = Math.max(0, alTotal - alUsed);
@@ -1962,8 +2094,8 @@
               <td class="text-start fw-semibold text-dark">${u.staff_name} ${roleBadge}</td>
               <td class="text-center"><span class="small text-secondary">${u.department || "Operations"}</span></td>
               <td class="text-center">
-                <div class="fw-bold text-primary">${alLeft} d</div>
-                <div class="small text-muted" style="font-size: 0.72rem;">${alUsed} / ${alTotal} used</div>
+                <div class="fw-bold text-primary">${isUnlim ? "Unlimited" : `${alLeft} d`}</div>
+                <div class="small text-muted" style="font-size: 0.72rem;">${isUnlim ? `${alUsed} used` : `${alUsed} / ${alTotal} used`}</div>
               </td>
               <td class="text-center">
                 <div class="fw-bold text-danger">${mcLeft} d</div>
@@ -1986,7 +2118,7 @@
               `;
             } else {
               actionCell = `
-                <button type="button" onclick="openQuotaModal('${u.staff_id}', '${u.staff_name}', '${u.applicant_role}', ${alTotal}, ${mcTotal}, ${elTotal})" class="btn btn-sm btn-outline-primary py-1 px-2 rounded-2 fw-semibold" style="font-size: 0.8rem;">
+                <button type="button" onclick="openQuotaModal('${u.staff_id}')" class="btn btn-sm btn-outline-primary py-1 px-2 rounded-2 fw-semibold" style="font-size: 0.8rem;">
                   <i class="bi bi-pencil-square me-1"></i>Edit Quota
                 </button>
               `;
@@ -1996,7 +2128,7 @@
               <td class="text-start ps-3 fw-bold text-dark">${u.staff_id}</td>
               <td class="text-start fw-semibold text-dark">${u.staff_name} ${roleBadge}</td>
               <td class="text-center"><span class="small text-secondary">${u.department || "Operations"}</span></td>
-              <td class="fw-bold text-primary text-center">${alTotal} d</td>
+              <td class="fw-bold text-primary text-center">${isUnlim ? "Unlimited" : `${alTotal} d`}</td>
               <td class="fw-bold text-danger text-center">${mcTotal} d</td>
               <td class="fw-bold text-warning-emphasis text-center">${elTotal} d</td>
               <td class="text-center">${actionCell}</td>
@@ -2027,6 +2159,7 @@
         const warnText = document.getElementById("cascadeWarningText");
         const replyOpt = document.getElementById("replyOptionalTag");
         const replyInput = document.getElementById("modalAdminReply");
+        replyInput.value = "";
 
         if (decision === "approved") {
           title.innerText = "APPROVE LEAVE APPLICATION";
@@ -2173,25 +2306,32 @@
         new bootstrap.Modal(document.getElementById("leaveDetailModal")).show();
       }
 
-      //Open Delete Confirmation Modal
+      // Open Delete Confirmation Modal (auto-reverses balance)
       function openDeleteLeaveModal(appId) {
         const app = realApplications.find(
           (a) => Number(a.id) === Number(appId),
         );
         if (!app) return;
 
-        let refundNote =
+        document.getElementById("deleteLeaveTitle").innerText =
+          "Delete Leave Record?";
+
+        let deleteNote =
           "This pending application will be permanently removed.";
-        if (app.deducted_from) {
-          refundNote = `Since <strong>${app.total_days} day(s)</strong> were already taken from <strong>${app.deducted_from.toUpperCase()}</strong>, deleting this will automatically return those days back to <strong>${app.staff_name}</strong>'s balance.`;
+        if (["annual", "mc", "emergency"].includes(app.deducted_from)) {
+          deleteNote = `Deleting this record will automatically return <strong>${app.total_days} day(s)</strong> back to <strong>${app.staff_name}</strong>'s <strong>${app.deducted_from.toUpperCase()}</strong> balance.`;
+        } else if (app.deducted_from === "unpaid") {
+          deleteNote =
+            "Deleting this Unpaid Leave record will permanently remove it from the history and unpaid total.";
         }
 
         document.getElementById("deleteLeaveMessage").innerHTML = `
           Delete leave record <strong>${app.application_code}</strong> for <strong>${app.staff_name}</strong>?<br><br>
-          <span class="text-dark">${refundNote}</span>
+          <span class="text-dark">${deleteNote}</span>
         `;
 
         const btnConfirm = document.getElementById("btnConfirmDeleteLeave");
+        btnConfirm.innerText = "DELETE";
         btnConfirm.onclick = () => {
           btnConfirm.disabled = true;
           btnConfirm.innerText = "DELETING...";
@@ -2245,6 +2385,71 @@
         new bootstrap.Modal(document.getElementById("deleteLeaveModal")).show();
       }
 
+      // Admin: Cancel own pending leave application
+      function openCancelMyLeaveModal(appId) {
+        const app = realApplications.find(
+          (a) => Number(a.id) === Number(appId),
+        );
+        if (!app) return;
+
+        document.getElementById("deleteLeaveTitle").innerText =
+          "Cancel Leave Request?";
+        document.getElementById("deleteLeaveMessage").innerHTML = `
+          Cancel your pending leave request <strong>${app.application_code}</strong> (${formatDate(app.start_date)} - ${formatDate(app.end_date)})?<br><br>
+          <span class="text-dark">You can submit a new application anytime afterwards.</span>
+        `;
+
+        const btnConfirm = document.getElementById("btnConfirmDeleteLeave");
+        btnConfirm.innerText = "CANCEL LEAVE";
+        btnConfirm.onclick = () => {
+          btnConfirm.disabled = true;
+          btnConfirm.innerText = "CANCELLING...";
+
+          const formData = new FormData();
+          formData.append("action", "cancel_my_leave");
+          formData.append("app_id", appId);
+
+          fetch("../php/leave.php", {
+            method: "POST",
+            headers: getAuthHeaders(),
+            body: formData,
+          })
+            .then((res) => res.json())
+            .then((data) => {
+              btnConfirm.disabled = false;
+              btnConfirm.innerText = "DELETE";
+
+              const delModal = bootstrap.Modal.getInstance(
+                document.getElementById("deleteLeaveModal"),
+              );
+              if (delModal) delModal.hide();
+
+              if (data.success) {
+                showCustomPopup("success", "Request Cancelled", data.message);
+                loadLeaveApplications();
+                loadAdminBalances();
+              } else {
+                showCustomPopup(
+                  "blocked",
+                  "Cancel Failed",
+                  data.message || "Could not cancel request.",
+                );
+              }
+            })
+            .catch(() => {
+              btnConfirm.disabled = false;
+              btnConfirm.innerText = "DELETE";
+              showCustomPopup(
+                "blocked",
+                "Server Error",
+                "Unable to connect to server.",
+              );
+            });
+        };
+
+        new bootstrap.Modal(document.getElementById("deleteLeaveModal")).show();
+      }
+
       // 8. Admin Leave Apply Handlers
       function openAdminApplyModal() {
         document.getElementById("adminApplyForm").reset();
@@ -2258,12 +2463,16 @@
         document.getElementById("adminStartDate").value = todayStr;
         document.getElementById("adminEndDate").value = todayStr;
         calculateAdminWorkingDays();
+        handleAdminLeaveTypeChange();
 
         new bootstrap.Modal(document.getElementById("adminApplyModal")).show();
       }
 
       function handleAdminLeaveTypeChange() {
         const type = document.getElementById("adminLeaveType").value;
+        const days =
+          parseFloat(document.getElementById("adminTotalDaysInput").value) ||
+          1.0;
         const label = document.getElementById("adminAttachLabel");
         const input = document.getElementById("adminAttachInput");
         const help = document.getElementById("adminAttachHelp");
@@ -2273,10 +2482,18 @@
           input.required = true;
           help.innerText =
             "Compulsory for MC submissions (12:30 PM cutoff for same-day claims).";
+        } else if (type === "annual" && days > 2.0) {
+          label.innerHTML = `Supporting Document <span class="text-danger">* (Required for > 2 days)</span>`;
+          input.required = true;
+          help.innerText =
+            "Compulsory for Annual Leave exceeding 2 working days.";
         } else {
           label.innerHTML = `Supporting Document (Optional)`;
           input.required = false;
-          help.innerText = "Optional justification memo or proof.";
+          help.innerText =
+            type === "annual"
+              ? "Optional for Annual Leave of 1–2 days."
+              : "Optional justification memo or proof.";
         }
       }
 
@@ -2287,6 +2504,7 @@
         if (isNaN(start) || isNaN(end) || end < start) {
           document.getElementById("adminCalcDaysDisplay").innerText =
             "Invalid Dates";
+          document.getElementById("adminTotalDaysInput").value = "";
           return;
         }
 
@@ -2301,10 +2519,22 @@
         document.getElementById("adminCalcDaysDisplay").innerText =
           `${total.toFixed(1)} Day(s)`;
         document.getElementById("adminTotalDaysInput").value = total.toFixed(1);
+        handleAdminLeaveTypeChange();
       }
 
       function handleAdminApplySubmit(e) {
         e.preventDefault();
+        const startVal = document.getElementById("adminStartDate").value;
+        const endVal = document.getElementById("adminEndDate").value;
+        if (!startVal || !endVal || endVal < startVal) {
+          showCustomPopup(
+            "blocked",
+            "Invalid Dates",
+            "End Date cannot be earlier than Start Date.",
+          );
+          return;
+        }
+
         const btn = document.getElementById("btnSubmitAdminApply");
         btn.disabled = true;
         btn.innerText = "SUBMITTING...";
@@ -2361,7 +2591,16 @@
       }
 
       // 9. Quota Modal Handlers
-      function openQuotaModal(staffId, name, role, al, mc, el) {
+      function openQuotaModal(staffId) {
+        const u = masterRoster.find((item) => item.staff_id === staffId);
+        if (!u) return;
+
+        const name = u.staff_name || "Employee";
+        const role = u.applicant_role || "staff";
+        const al = parseFloat(u.annual_total || 0);
+        const mc = parseFloat(u.mc_total || 14);
+        const el = parseFloat(u.emergency_total || 3);
+
         document.getElementById("quotaTargetStaffId").value = staffId;
         document.getElementById("quotaTargetStaffName").innerText =
           `${name} (${staffId}) • ${role.toUpperCase()}`;
@@ -2369,16 +2608,19 @@
         document.getElementById("inputMCTotal").value = mc;
         document.getElementById("inputEmergencyTotal").value = el;
 
-        // If target is admin, annual leave input is locked to 0
         const alInput = document.getElementById("inputAnnualTotal");
         const alHelp = document.getElementById("helpAnnualQuota");
-        if (role === "admin") {
-          alInput.value = 0.0;
+        if (isUnlimitedAL(staffId)) {
+          alInput.value = 0;
           alInput.readOnly = true;
-          alHelp.innerText = "Admins have 0.0 Annual Leave entitlement.";
+          alHelp.innerText =
+            "Director account — Annual Leave is Unlimited (tracks days taken).";
         } else {
           alInput.readOnly = false;
-          alHelp.innerText = "Standard staff baseline: 14.0 days.";
+          alHelp.innerText =
+            role === "admin"
+              ? "Set Annual Leave entitlement for this Admin (0.0 if none)."
+              : "Standard staff baseline: 14.0 days.";
         }
 
         new bootstrap.Modal(document.getElementById("quotaModal")).show();
@@ -2737,14 +2979,15 @@
             totElL += elL;
             totUnpaid += unpaid;
 
+            const isUnlim = isUnlimitedAL(u.staff_id);
             aoa.push([
               cleanText(u.staff_id),
               cleanText(u.staff_name || "Employee"),
               cleanText(u.department || "Operations"),
               cleanText((u.applicant_role || "STAFF").toUpperCase()),
-              Number(alQ.toFixed(1)),
+              isUnlim ? "Unlimited" : Number(alQ.toFixed(1)),
               Number(alU.toFixed(1)),
-              Number(alL.toFixed(1)),
+              isUnlim ? "Unlimited" : Number(alL.toFixed(1)),
               Number(mcQ.toFixed(1)),
               Number(mcU.toFixed(1)),
               Number(mcL.toFixed(1)),

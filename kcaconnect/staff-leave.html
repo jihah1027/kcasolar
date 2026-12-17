@@ -294,11 +294,12 @@
                   <th>Attachment</th>
                   <th>Status</th>
                   <th>Review Remarks</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody class="table-attendance-body" id="historyTableBody">
                 <tr>
-                  <td colspan="8" class="text-center py-4 text-muted">
+                  <td colspan="9" class="text-center py-4 text-muted">
                     <div
                       class="spinner-border spinner-border-sm text-primary me-2"
                     ></div>
@@ -479,6 +480,67 @@
       </div>
     </div>
 
+    <!-- Cancel Pending Leave Confirmation Modal -->
+    <div
+      class="modal fade"
+      id="cancelLeaveModal"
+      tabindex="-1"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-dialog-centered" style="max-width: 400px">
+        <div class="modal-content rounded-4 border-0 shadow-lg p-3 text-center">
+          <div class="modal-header border-0 pb-0 justify-content-end">
+            <button
+              type="button"
+              class="btn-close shadow-none"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body py-2 px-3">
+            <div class="mb-3">
+              <div
+                class="rounded-circle d-inline-flex align-items-center justify-content-center text-white shadow-sm"
+                style="width: 54px; height: 54px; background-color: #e61e2b"
+              >
+                <i class="bi bi-x-circle-fill fs-3"></i>
+              </div>
+            </div>
+            <h5
+              class="fw-bold mb-2 text-dark"
+              style="font-family: var(--font-headings)"
+            >
+              Cancel Leave Request?
+            </h5>
+            <p
+              class="text-secondary small mb-4"
+              id="cancelLeaveMessage"
+              style="line-height: 1.5"
+            >
+              Are you sure you want to cancel this pending leave request?
+            </p>
+            <div class="d-flex gap-2 justify-content-center">
+              <button
+                type="button"
+                class="btn btn-outline-secondary px-3 py-2 rounded-2 fw-semibold flex-fill"
+                data-bs-dismiss="modal"
+              >
+                KEEP IT
+              </button>
+              <button
+                type="button"
+                class="btn btn-danger px-3 py-2 rounded-2 fw-bold flex-fill"
+                id="btnConfirmCancelLeave"
+                style="background-color: #e61e2b"
+              >
+                YES, CANCEL
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Custom Status Alert Modal -->
     <div
       class="modal fade"
@@ -572,15 +634,6 @@
         document.getElementById("startDate").value = today;
         document.getElementById("endDate").value = today;
 
-        if (userRole === "admin") {
-          const alOption = document.querySelector(
-            "#leaveType option[value='annual']",
-          );
-          if (alOption) alOption.remove();
-          document.getElementById("cardAnnual").style.opacity = "0.45";
-          document.getElementById("statALSubtitle").innerText =
-            "Admins not entitled to AL";
-        }
 
         if (userRole === "super_admin") {
           const btn = document.getElementById("btnOpenApply");
@@ -617,7 +670,7 @@
 
             document.getElementById("statALRemaining").innerText =
               `${data.balances.annual_left} Days`;
-            if (userRole !== "admin" && ent) {
+            if (ent) {
               document.getElementById("statALSubtitle").innerText =
                 `Used ${ent.annual_used} of ${ent.annual_total} Days`;
             }
@@ -644,7 +697,7 @@
           .catch((err) => {
             console.error(err);
             document.getElementById("historyTableBody").innerHTML = `
-              <tr><td colspan="8" class="text-center text-danger py-4">Unable to connect to leave server.</td></tr>
+              <tr><td colspan="9" class="text-center text-danger py-4">Unable to connect to leave server.</td></tr>
             `;
           });
       }
@@ -656,7 +709,7 @@
         const tbody = document.getElementById("historyTableBody");
 
         if (records.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted">No leave applications recorded for this calendar year.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="9" class="text-center py-4 text-muted">No leave applications recorded for this calendar year.</td></tr>`;
           return;
         }
 
@@ -709,6 +762,13 @@
                 ${
                   r.admin_reply
                     ? `<span class="small text-dark fw-semibold" title="${r.admin_reply}"><i class="bi bi-chat-left-text me-1 text-tnb-blue"></i>${r.admin_reply}</span>`
+                    : `<span class="text-muted small">--</span>`
+                }
+              </td>
+              <td>
+                ${
+                  r.status === "pending"
+                    ? `<button type="button" onclick="openCancelLeaveModal(${r.id}, '${r.application_code}')" class="btn btn-sm btn-outline-danger fw-semibold py-1 px-2 rounded-2" style="font-size: 0.75rem;"><i class="bi bi-x-circle me-1"></i>Cancel</button>`
                     : `<span class="text-muted small">--</span>`
                 }
               </td>
@@ -767,6 +827,7 @@
         if (isNaN(start) || isNaN(end) || end < start) {
           document.getElementById("calcDaysDisplay").innerText =
             "Invalid Dates";
+          document.getElementById("totalDaysInput").value = "";
           return;
         }
 
@@ -818,6 +879,17 @@
         .addEventListener("submit", function (e) {
           e.preventDefault();
 
+          const startVal = document.getElementById("startDate").value;
+          const endVal = document.getElementById("endDate").value;
+          if (!startVal || !endVal || endVal < startVal) {
+            showCustomPopup(
+              "blocked",
+              "Invalid Dates",
+              "End Date cannot be earlier than Start Date.",
+            );
+            return;
+          }
+
           const btn = document.getElementById("btnSubmitLeave");
           const originalText = btn.innerHTML;
           btn.disabled = true;
@@ -840,6 +912,10 @@
                 if (modalInst) modalInst.hide();
 
                 this.reset();
+                const today = new Date().toISOString().split("T")[0];
+                document.getElementById("startDate").value = today;
+                document.getElementById("endDate").value = today;
+                handleLeaveTypeChange();
                 fetchLeaveData();
                 showCustomPopup(
                   "success",
@@ -907,7 +983,62 @@
         modalInstance.show();
       }
 
-      ["statusAlertModal", "applyLeaveModal"].forEach((modalId) => {
+      function openCancelLeaveModal(appId, appCode) {
+        document.getElementById("cancelLeaveMessage").innerHTML = `
+          Cancel your pending leave request <strong>${appCode}</strong>?<br><br>
+          <span class="text-dark">No leave balance has been deducted. You can re-apply anytime.</span>
+        `;
+
+        const btnConfirm = document.getElementById("btnConfirmCancelLeave");
+        btnConfirm.disabled = false;
+        btnConfirm.innerText = "YES, CANCEL";
+        btnConfirm.onclick = () => {
+          btnConfirm.disabled = true;
+          btnConfirm.innerText = "CANCELLING...";
+
+          const formData = new FormData();
+          formData.append("action", "cancel_my_leave");
+          formData.append("app_id", appId);
+
+          fetch("../php/leave.php", {
+            method: "POST",
+            headers: getAuthHeaders(),
+            body: formData,
+          })
+            .then((res) => res.json())
+            .then((data) => {
+              btnConfirm.disabled = false;
+              btnConfirm.innerText = "YES, CANCEL";
+              bootstrap.Modal.getInstance(
+                document.getElementById("cancelLeaveModal"),
+              )?.hide();
+
+              if (data.success) {
+                showCustomPopup("success", "Request Cancelled", data.message);
+                fetchLeaveData();
+              } else {
+                showCustomPopup(
+                  "blocked",
+                  "Cancel Blocked",
+                  data.message || "Unable to cancel this request.",
+                );
+              }
+            })
+            .catch(() => {
+              btnConfirm.disabled = false;
+              btnConfirm.innerText = "YES, CANCEL";
+              showCustomPopup(
+                "blocked",
+                "Server Error",
+                "Unable to connect to leave server.",
+              );
+            });
+        };
+
+        new bootstrap.Modal(document.getElementById("cancelLeaveModal")).show();
+      }
+
+      ["statusAlertModal", "applyLeaveModal", "cancelLeaveModal"].forEach((modalId) => {
         const el = document.getElementById(modalId);
         if (el) {
           el.addEventListener("hidden.bs.modal", function () {
