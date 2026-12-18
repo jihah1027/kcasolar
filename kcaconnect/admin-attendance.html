@@ -1652,11 +1652,17 @@
       });
 
       function logoutAdmin() {
-        fetch("../php/login.php?action=logout").then(() => {
-          sessionStorage.clear();
-          localStorage.removeItem("kca_user");
-          window.location.href = "login.html";
-        });
+        const authToken = sessionStorage.getItem("kca_token");
+        fetch("../php/logout.php", {
+          method: "POST",
+          headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+        })
+          .catch(() => {})
+          .finally(() => {
+            sessionStorage.clear();
+            localStorage.removeItem("kca_user");
+            window.location.href = "login.html";
+          });
       }
 
       function getAttendanceAuthHeaders() {
@@ -2943,11 +2949,14 @@
               });
             }
             const entry = summaryMap.get(r.staff_id);
+            const isAdminRow = ["admin", "super_admin"].includes(r.staff_role);
             entry.days += 1;
-            const punct = getPunctualityInfo(r.clock_in_time);
-            if (punct.code === "on_time") entry.onTime += 1;
-            else if (punct.code === "acceptable") entry.acceptable += 1;
-            else if (punct.code === "late") entry.late += 1;
+            if (!isAdminRow) {
+              const punct = getPunctualityInfo(r.clock_in_time);
+              if (punct.code === "on_time") entry.onTime += 1;
+              else if (punct.code === "acceptable") entry.acceptable += 1;
+              else if (punct.code === "late") entry.late += 1;
+            }
             if (isMissedClockOut(r)) entry.missedOut += 1;
             entry.workHours += parseFloat(r.work_hours || 0);
             entry.otHours += parseFloat(r.ot_hours || 0);
@@ -3101,7 +3110,10 @@
 
           const clockedOut = hasClockOut(r);
           const missedOut = isMissedClockOut(r);
-          const punct = getPunctualityInfo(r.clock_in_time);
+          const isAdminRow = ["admin", "super_admin"].includes(r.staff_role);
+          const punct = isAdminRow
+            ? { code: "admin" }
+            : getPunctualityInfo(r.clock_in_time);
 
           if (statusFilter === "completed" && !clockedOut) return false;
           if (statusFilter === "late" && punct.code !== "late") return false;
@@ -3139,7 +3151,10 @@
         const makeDailyRow = (r) => {
           const clockedOut = hasClockOut(r);
           const missedOut = isMissedClockOut(r);
-          const punct = getPunctualityInfo(r.clock_in_time).label;
+          const isAdminRow = ["admin", "super_admin"].includes(r.staff_role);
+          const punct = isAdminRow
+            ? "Admin"
+            : getPunctualityInfo(r.clock_in_time).label;
           const statusLabel = clockedOut
             ? r.punch_status === "Site"
               ? "Completed (Site)"
@@ -3359,7 +3374,14 @@
           attendanceRecords.forEach((row) => {
             const clockedOut = hasClockOut(row);
             const missedOut = isMissedClockOut(row);
-            const punct = getPunctualityInfo(row.clock_in_time);
+            const isAdminRow = ["admin", "super_admin"].includes(row.staff_role);
+            const punct = isAdminRow
+              ? {
+                  code: "admin",
+                  label: "Admin",
+                  badgeClass: "bg-light text-secondary border",
+                }
+              : getPunctualityInfo(row.clock_in_time);
             const clockIn = row.clock_in_time
               ? row.clock_in_time.substring(0, 5)
               : "--:--";
@@ -3395,9 +3417,13 @@
                 <button type="button" onclick="openGpsModal(${row.id})" class="btn btn-sm btn-more-action py-0 px-2 small me-1">
                   ${missedOut ? "Fix / More" : "More"}
                 </button>
-                <button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-sm btn-outline-danger py-0 px-2 small" title="Delete Log">
-                  <i class="bi bi-trash"></i>
-                </button>
+                ${
+                  !isAdminRow || currentUserRole === "super_admin"
+                    ? `<button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-sm btn-outline-danger py-0 px-2 small" title="Delete Log">
+                        <i class="bi bi-trash"></i>
+                      </button>`
+                    : ""
+                }
               </td>
             `;
             fullTbody.appendChild(tr);

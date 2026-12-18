@@ -700,11 +700,17 @@
       });
 
       function logoutAdmin() {
-        fetch("../php/login.php?action=logout").then(() => {
-          sessionStorage.clear();
-          localStorage.removeItem("kca_user");
-          window.location.href = "login.html";
-        });
+        const authToken = sessionStorage.getItem("kca_token");
+        fetch("../php/logout.php", {
+          method: "POST",
+          headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+        })
+          .catch(() => {})
+          .finally(() => {
+            sessionStorage.clear();
+            localStorage.removeItem("kca_user");
+            window.location.href = "login.html";
+          });
       }
 
       function loadDispatchStaff() {
@@ -783,7 +789,10 @@
             ? `<span class="badge-offsite">Off-Site Authorized</span>`
             : `<span class="badge-office">Main Office</span>`;
 
-          const destText = isOffsite ? staff.destination || "Site" : "Office";
+          const upcomingNote = staff.upcoming_date
+            ? `<div class="text-primary fw-semibold mt-1" style="font-size: 0.72rem;"><i class="bi bi-calendar-event me-1"></i>Next: ${staff.upcoming_date} (${staff.upcoming_destination || "Site"})</div>`
+            : "";
+          const destText = (isOffsite ? staff.destination || "Site" : "Office") + upcomingNote;
 
           // If staff has already clocked out today, indicate Shift Completed
           let btnHtml = "";
@@ -795,10 +804,17 @@
             btnHtml = `<button type="button" onclick="openPermissionModal('${staff.staff_id}')" class="btn-allow-site">Grant Access</button>`;
           }
 
+         const roleBadge =
+            staff.role === "intern"
+              ? ` <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" style="font-size: 0.7rem;">Intern</span>`
+              : staff.role === "admin"
+                ? ` <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" style="font-size: 0.7rem;">Admin</span>`
+                : "";
+
           // Desktop Row
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td class="text-start ps-4 fw-bold text-dark">${staff.staff_id} ${staff.full_name}</td>
+            <td class="text-start ps-4 fw-bold text-dark">${staff.staff_id} ${staff.full_name}${roleBadge}</td>
             <td>${badgeHtml}</td>
             <td>${destText}</td>
             <td>${staff.phone || "N/A"}</td>
@@ -812,7 +828,7 @@
           mobileCard.innerHTML = `
             <div class="mb-1">${badgeHtml}</div>
             <div class="dispatch-mobile-card position-relative p-3 bg-white rounded-3 border">
-              <div class="fw-bold text-dark fs-6 mb-1">${staff.staff_id} ${staff.full_name}</div>
+              <div class="fw-bold text-dark fs-6 mb-1">${staff.staff_id} ${staff.full_name}${roleBadge}</div>
               <div class="small text-secondary mb-1"><strong>Contact :</strong> ${staff.phone || "N/A"}</div>
               <div class="small text-secondary mb-3"><strong>Task/Destination :</strong> ${destText}</div>
               <div>${btnHtml}</div>
@@ -886,9 +902,16 @@
             ? `<button type="button" onclick="openPermissionModal('${staff.staff_id}')" class="btn-change-site">Edit/Revoke</button>`
             : `<button type="button" onclick="openPermissionModal('${staff.staff_id}')" class="btn-allow-site">Grant Access</button>`;
 
+          const roleBadge =
+            staff.role === "intern"
+              ? ` <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" style="font-size: 0.7rem;">Intern</span>`
+              : staff.role === "admin"
+                ? ` <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" style="font-size: 0.7rem;">Admin</span>`
+                : "";
+
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td class="text-start ps-3 fw-bold text-dark">${staff.staff_id} ${staff.full_name}</td>
+            <td class="text-start ps-3 fw-bold text-dark">${staff.staff_id} ${staff.full_name}${roleBadge}</td>
             <td>${badgeHtml}</td>
             <td>${isOffsite ? staff.destination : "Office"}</td>
             <td>${staff.phone || "N/A"}</td>
@@ -908,20 +931,24 @@
           `${staff.full_name} (${staff.staff_id})`;
 
         const isOffsite = staff.dispatch_status === "active";
+        const hasUpcoming = !isOffsite && !!staff.upcoming_date;
+
         document.getElementById("modalLocationInput").value = isOffsite
           ? staff.destination || ""
-          : "";
+          : hasUpcoming
+            ? staff.upcoming_destination || ""
+            : "";
         document.getElementById("modalTaskInput").value = isOffsite
           ? staff.task_details || ""
           : "";
 
-        // Default date to today
-        document.getElementById("modalDateInput").value = new Date()
-          .toISOString()
-          .split("T")[0];
+        // Default date to upcoming scheduled date if no active permission today
+        document.getElementById("modalDateInput").value = hasUpcoming
+          ? staff.upcoming_date
+          : new Date().toISOString().split("T")[0];
 
         const revokeBtn = document.getElementById("btnRevokeAction");
-        if (isOffsite) {
+        if (isOffsite || hasUpcoming) {
           revokeBtn.classList.remove("d-none");
         } else {
           revokeBtn.classList.add("d-none");

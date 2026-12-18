@@ -1079,11 +1079,17 @@
       });
 
       function logoutAdmin() {
-        fetch("../php/login.php?action=logout").then(() => {
-          sessionStorage.clear();
-          localStorage.removeItem("kca_user");
-          window.location.href = "login.html";
-        });
+        const authToken = sessionStorage.getItem("kca_token");
+        fetch("../php/logout.php", {
+          method: "POST",
+          headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+        })
+          .catch(() => {})
+          .finally(() => {
+            sessionStorage.clear();
+            localStorage.removeItem("kca_user");
+            window.location.href = "login.html";
+          });
       }
 
       // Fetch 100% Real Data from MySQL
@@ -1805,7 +1811,7 @@
           formData.append("status", "rejected");
           formData.append("approved_hours", 0);
           formData.append(
-            "audit_note",
+            "admin_note",
             "Rejected by administrator during review.",
           );
 

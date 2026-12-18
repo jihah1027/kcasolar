@@ -182,18 +182,34 @@ try {
             ];
         }
 
-        // 4. Missed Clock-Outs (Past 7 Days)
-        $stmtMissed = $pdo->prepare("
-            SELECT a.id, a.staff_id, u.full_name, a.work_date
-            FROM attendance_records a
-            LEFT JOIN users u ON a.staff_id = u.staff_id
-            WHERE a.clock_out_time IS NULL
-              AND a.work_date < ?
-              AND a.work_date >= DATE_SUB(?, INTERVAL 7 DAY)
-            ORDER BY a.work_date DESC
-            LIMIT 10
-        ");
-        $stmtMissed->execute([$today, $today]);
+        // 4. Missed Clock-Outs (Past 7 Days) 
+        if ($role === 'super_admin') {
+            $stmtMissed = $pdo->prepare("
+                SELECT a.id, a.staff_id, u.full_name, a.work_date
+                FROM attendance_records a
+                LEFT JOIN users u ON a.staff_id = u.staff_id
+                WHERE a.clock_out_time IS NULL
+                  AND a.work_date < ?
+                  AND a.work_date >= DATE_SUB(?, INTERVAL 7 DAY)
+                ORDER BY a.work_date DESC
+                LIMIT 10
+            ");
+            $stmtMissed->execute([$today, $today]);
+        } else {
+            $stmtMissed = $pdo->prepare("
+                SELECT a.id, a.staff_id, u.full_name, a.work_date
+                FROM attendance_records a
+                LEFT JOIN users u ON a.staff_id = u.staff_id
+                WHERE a.clock_out_time IS NULL
+                  AND a.work_date < ?
+                  AND a.work_date >= DATE_SUB(?, INTERVAL 7 DAY)
+                  AND COALESCE(u.role, 'staff') NOT IN ('admin', 'super_admin')
+                  AND a.staff_id != ?
+                ORDER BY a.work_date DESC
+                LIMIT 10
+            ");
+            $stmtMissed->execute([$today, $today, $staff_id]);
+        }
         foreach ($stmtMissed->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $notifications[] = [
                 "id" => "adm_miss_" . $row['id'],

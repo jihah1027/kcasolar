@@ -458,10 +458,15 @@ try {
 
     // 7. Dispatch List
     if ($action === 'admin_get_dispatch') {
+        $roleFilter = ($authRole === 'super_admin')
+            ? "('staff', 'intern', 'admin')"
+            : "('staff', 'intern')";
+
         $stmt = $pdo->prepare("
             SELECT 
                 u.staff_id,
                 u.full_name,
+                u.role,
                 u.phone,
                 u.department,
                 p.id AS permission_id,
@@ -472,17 +477,35 @@ try {
                 COALESCE(p.status, 'office') AS dispatch_status,
                 a.clock_in_time,
                 a.clock_out_time,
-                a.status AS punch_status
+                a.status AS punch_status,
+                (
+                    SELECT up.work_date
+                    FROM site_permissions up
+                    WHERE up.staff_id = u.staff_id
+                      AND up.work_date > ?
+                      AND up.status = 'active'
+                    ORDER BY up.work_date ASC
+                    LIMIT 1
+                ) AS upcoming_date,
+                (
+                    SELECT up.site_location
+                    FROM site_permissions up
+                    WHERE up.staff_id = u.staff_id
+                      AND up.work_date > ?
+                      AND up.status = 'active'
+                    ORDER BY up.work_date ASC
+                    LIMIT 1
+                ) AS upcoming_destination
             FROM users u
             LEFT JOIN site_permissions p ON u.staff_id = p.staff_id 
                 AND p.work_date = ? 
                 AND p.status = 'active'
             LEFT JOIN attendance_records a ON u.staff_id = a.staff_id 
                 AND a.work_date = ?
-            WHERE u.role = 'staff' AND u.status = 'active'
+            WHERE u.role IN {$roleFilter} AND u.status = 'active'
             ORDER BY u.staff_id ASC
         ");
-        $stmt->execute([$today, $today]);
+        $stmt->execute([$today, $today, $today, $today]);
         $staffList = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         echo json_encode(["success" => true, "staff" => $staffList]);
@@ -613,7 +636,7 @@ try {
             exit;
         }
 
-        $stmtRec = $pdo->prepare("SELECT id, work_date, clock_in_time, clock_in_location FROM attendance_records WHERE id = ? LIMIT 1");
+        $stmtRec = $pdo->prepare("SELECT id, staff_id, work_date, clock_in_time, clock_in_location FROM attendance_records WHERE id = ? LIMIT 1");
         $stmtRec->execute([$record_id]);
         $rec = $stmtRec->fetch(PDO::FETCH_ASSOC);
 
