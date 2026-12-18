@@ -32,8 +32,37 @@ if (empty($staff_id)) {
     exit;
 }
 
+$stmtAuthRole = $pdo->prepare("SELECT role FROM users WHERE staff_id = ? LIMIT 1");
+$stmtAuthRole->execute([$staff_id]);
+$authRole = $stmtAuthRole->fetchColumn() ?: 'staff';
+
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $today = date('Y-m-d');
+
+define('KCA_HQ_LAT', 4.539150);
+define('KCA_HQ_LNG', 101.055950);
+define('KCA_HQ_RADIUS_M', 200.0);
+
+function kca_distance_meters($lat1, $lng1, $lat2, $lng2) {
+    $earthRadius = 6371000.0;
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLng = deg2rad($lng2 - $lng1);
+    $a = sin($dLat / 2) * sin($dLat / 2)
+        + cos(deg2rad($lat1)) * cos(deg2rad($lat2))
+        * sin($dLng / 2) * sin($dLng / 2);
+    return $earthRadius * (2 * atan2(sqrt($a), sqrt(1 - $a)));
+}
+
+function kca_active_site_perm(PDO $pdo, $staffId, $workDate) {
+    $stmt = $pdo->prepare("
+        SELECT id, site_location, project_name
+        FROM site_permissions
+        WHERE staff_id = ? AND work_date = ? AND status = 'active'
+        ORDER BY id DESC LIMIT 1
+    ");
+    $stmt->execute([$staffId, $workDate]);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
 
 try {
     // 1. Get Status & History
@@ -113,8 +142,23 @@ try {
             }
         }
 
+        $openPriorShift = null;
+        try {
+            $stmtOpen = $pdo->prepare("
+                SELECT id, work_date, clock_in_time, clock_in_location, status
+                FROM attendance_records
+                WHERE staff_id = ? AND work_date < ? AND clock_in_time IS NOT NULL AND clock_out_time IS NULL
+                ORDER BY work_date DESC, id DESC LIMIT 1
+            ");
+            $stmtOpen->execute([$staff_id, $today]);
+            $openPriorShift = $stmtOpen->fetch(PDO::FETCH_ASSOC) ?: null;
+        } catch (Exception $e) {}
+
         echo json_encode([
             "success" => true,
+            "role" => $authRole,
+            "has_offsite_access" => (bool)$activeSitePerm,
+            "open_prior_shift" => $openPriorShift,
             "today_punch" => $todayPunch,
             "site_permission" => $activeSitePerm,
             "today_ot" => $todayOt,
@@ -125,6 +169,11 @@ try {
 
     // 2. Clock-In
     if ($action === 'clock_in') {
+        if ($authRole === 'super_admin') {
+            echo json_encode(["success" => false, "message" => "Super Admins are exempt from Clock In / Clock Out."]);
+            exit;
+        }
+
         $lat = $_POST['lat'] ?? null;
         $lng = $_POST['lng'] ?? null;
         $location = trim($_POST['location'] ?? 'Main Office');
@@ -136,6 +185,30 @@ try {
         if ($stmtCheck->fetch()) {
             echo json_encode(["success" => false, "message" => "You have already clocked in today."]);
             exit;
+        }
+
+        $activePerm = kca_active_site_perm($pdo, $staff_id, $today);
+        $hasCoords  = ($lat !== null && $lat !== '' && $lng !== null && $lng !== '');
+
+        if (!$activePerm) {
+            if (!$hasCoords) {
+                echo json_encode(["success" => false, "message" => "GPS location is required to clock in."]);
+                exit;
+            }
+            $dist = kca_distance_meters(floatval($lat), floatval($lng), KCA_HQ_LAT, KCA_HQ_LNG);
+            if ($dist > KCA_HQ_RADIUS_M) {
+                $over = round($dist - KCA_HQ_RADIUS_M);
+                echo json_encode([
+                    "success" => false,
+                    "message" => "Punch blocked: You are {$over}m outside Main Office perimeter. Only a Super Admin can grant off-site access."
+                ]);
+                exit;
+            }
+            $location = 'Main Office';
+            $status   = 'Office';
+        } else {
+            $location = $activePerm['site_location'] ?: $location;
+            $status   = 'Site';
         }
 
         $preOtHours = 0.00;
@@ -163,6 +236,11 @@ try {
 
     // 3. Clock-Out
     if ($action === 'clock_out') {
+        if ($authRole === 'super_admin') {
+            echo json_encode(["success" => false, "message" => "Super Admins are exempt from Clock In / Clock Out."]);
+            exit;
+        }
+
         $lat = $_POST['lat'] ?? null;
         $lng = $_POST['lng'] ?? null;
         $location = trim($_POST['location'] ?? 'Main Office');
@@ -177,11 +255,34 @@ try {
             exit;
         }
 
+        $activePerm = kca_active_site_perm($pdo, $staff_id, $today);
+        $hasCoords  = ($lat !== null && $lat !== '' && $lng !== null && $lng !== '');
+
+        if (!$activePerm) {
+            if (!$hasCoords) {
+                echo json_encode(["success" => false, "message" => "GPS location is required to clock out."]);
+                exit;
+            }
+            $dist = kca_distance_meters(floatval($lat), floatval($lng), KCA_HQ_LAT, KCA_HQ_LNG);
+            if ($dist > KCA_HQ_RADIUS_M) {
+                $over = round($dist - KCA_HQ_RADIUS_M);
+                echo json_encode([
+                    "success" => false,
+                    "message" => "Punch blocked: You are {$over}m outside Main Office perimeter. Only a Super Admin can grant off-site access."
+                ]);
+                exit;
+            }
+            $location = 'Main Office';
+            $finalStatus = 'Office';
+        } else {
+            $location = $activePerm['site_location'] ?: $location;
+            $finalStatus = 'Site';
+        }
+
         $timeIn = strtotime($record['clock_in_time']);
         $timeOut = strtotime($currentTime);
         $diffSeconds = max(0, $timeOut - $timeIn);
         $workedHours = round($diffSeconds / 3600, 2);
-        $finalStatus = ($location === 'Main Office') ? 'Office' : 'Site';
 
         $stmtUpdate = $pdo->prepare("
             UPDATE attendance_records 
@@ -402,6 +503,15 @@ try {
             exit;
         }
 
+        $stmtTarget = $pdo->prepare("SELECT role FROM users WHERE staff_id = ? LIMIT 1");
+        $stmtTarget->execute([$target_staff_id]);
+        $targetRole = $stmtTarget->fetchColumn() ?: 'staff';
+
+        if (in_array($targetRole, ['admin', 'super_admin'], true) && $authRole !== 'super_admin') {
+            echo json_encode(["success" => false, "message" => "Only a Super Admin can grant or revoke off-site access for an Admin."]);
+            exit;
+        }
+
         if ($dispatch_action === 'revoke') {
             $stmtRevoke = $pdo->prepare("UPDATE site_permissions SET status = 'revoked' WHERE staff_id = ? AND work_date = ?");
             $stmtRevoke->execute([$target_staff_id, $work_date]);
@@ -439,6 +549,7 @@ try {
                 a.id,
                 a.staff_id,
                 u.full_name AS staff_name,
+                u.role AS staff_role,
                 u.department,
                 a.work_date,
                 a.clock_in_time,
@@ -511,6 +622,15 @@ try {
             exit;
         }
 
+        $stmtOwner = $pdo->prepare("SELECT role FROM users WHERE staff_id = ? LIMIT 1");
+        $stmtOwner->execute([$rec['staff_id']]);
+        $ownerRole = $stmtOwner->fetchColumn() ?: 'staff';
+
+        if (in_array($ownerRole, ['admin', 'super_admin'], true) && $authRole !== 'super_admin') {
+            echo json_encode(["success" => false, "message" => "Only a Super Admin can fix or set an Admin's clock-out."]);
+            exit;
+        }
+
         $timeIn = strtotime($rec['work_date'] . ' ' . $rec['clock_in_time']);
         $timeOut = strtotime($rec['work_date'] . ' ' . $clock_out_time);
 
@@ -548,10 +668,20 @@ try {
             exit;
         }
 
-        $stmtCheck = $pdo->prepare("SELECT id FROM attendance_records WHERE id = ? LIMIT 1");
+        $stmtCheck = $pdo->prepare("SELECT id, staff_id FROM attendance_records WHERE id = ? LIMIT 1");
         $stmtCheck->execute([$record_id]);
-        if (!$stmtCheck->fetch()) {
+        $delRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+        if (!$delRow) {
             echo json_encode(["success" => false, "message" => "Attendance record not found."]);
+            exit;
+        }
+
+        $stmtOwner = $pdo->prepare("SELECT role FROM users WHERE staff_id = ? LIMIT 1");
+        $stmtOwner->execute([$delRow['staff_id']]);
+        $ownerRole = $stmtOwner->fetchColumn() ?: 'staff';
+
+        if (in_array($ownerRole, ['admin', 'super_admin'], true) && $authRole !== 'super_admin') {
+            echo json_encode(["success" => false, "message" => "Only a Super Admin can delete an Admin's attendance log."]);
             exit;
         }
 
@@ -606,6 +736,70 @@ try {
         echo json_encode([
             "success" => true,
             "message" => "Overtime claim deleted and timesheet OT hours reset to 0."
+        ]);
+        exit;
+    }
+
+    // 11b. Super Admin Only: Edit GPS coordinates & location on Staff or Admin attendance
+    if ($action === 'admin_update_gps') {
+        if ($authRole !== 'super_admin') {
+            echo json_encode([
+                "success" => false,
+                "message" => "Only a Super Admin can edit attendance GPS coordinates."
+            ]);
+            exit;
+        }
+
+        $record_id = intval($_POST['record_id'] ?? 0);
+        $leg = trim($_POST['leg'] ?? 'in'); // 'in' or 'out'
+        $latRaw = trim($_POST['lat'] ?? '');
+        $lngRaw = trim($_POST['lng'] ?? '');
+        $loc = trim($_POST['location'] ?? '');
+
+        if (!$record_id || !in_array($leg, ['in', 'out'], true)) {
+            echo json_encode(["success" => false, "message" => "Invalid record ID or punch leg."]);
+            exit;
+        }
+
+        if ($latRaw === '' || $lngRaw === '' || !is_numeric($latRaw) || !is_numeric($lngRaw)) {
+            echo json_encode(["success" => false, "message" => "Valid latitude and longitude are required."]);
+            exit;
+        }
+
+        $lat = floatval($latRaw);
+        $lng = floatval($lngRaw);
+        if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
+            echo json_encode(["success" => false, "message" => "Coordinates are out of valid range."]);
+            exit;
+        }
+
+        $stmtRec = $pdo->prepare("SELECT id, clock_in_location, clock_out_location FROM attendance_records WHERE id = ? LIMIT 1");
+        $stmtRec->execute([$record_id]);
+        $rec = $stmtRec->fetch(PDO::FETCH_ASSOC);
+        if (!$rec) {
+            echo json_encode(["success" => false, "message" => "Attendance record not found."]);
+            exit;
+        }
+
+        if ($leg === 'in') {
+            $finalLoc = $loc !== '' ? $loc : ($rec['clock_in_location'] ?: 'Main Office');
+            $pdo->prepare("
+                UPDATE attendance_records
+                SET clock_in_lat = ?, clock_in_lng = ?, clock_in_location = ?
+                WHERE id = ?
+            ")->execute([$lat, $lng, $finalLoc, $record_id]);
+        } else {
+            $finalLoc = $loc !== '' ? $loc : ($rec['clock_out_location'] ?: ($rec['clock_in_location'] ?: 'Main Office'));
+            $pdo->prepare("
+                UPDATE attendance_records
+                SET clock_out_lat = ?, clock_out_lng = ?, clock_out_location = ?
+                WHERE id = ?
+            ")->execute([$lat, $lng, $finalLoc, $record_id]);
+        }
+
+        echo json_encode([
+            "success" => true,
+            "message" => "GPS coordinates updated (" . number_format($lat, 6) . ", " . number_format($lng, 6) . ")."
         ]);
         exit;
     }

@@ -310,6 +310,127 @@
         </button>
       </div>
 
+      <!-- Admin Clock In / Clock Out Card -->
+      <div
+        id="adminPunchCard"
+        class="position-relative mb-4 d-none"
+        style="padding-right: 10px; padding-bottom: 10px"
+      >
+        <div
+          class="position-absolute rounded-4"
+          style="
+            top: 10px;
+            left: 10px;
+            right: 0;
+            bottom: 0;
+            border: 3px solid var(--tnb-blue);
+            pointer-events: none;
+          "
+        ></div>
+        <div
+          class="position-relative bg-white rounded-4 shadow-sm p-4 p-md-5 border"
+        >
+          <div
+            class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3"
+          >
+            <div>
+              <h5
+                class="fw-bold mb-1 text-tnb-blue"
+                style="font-family: var(--font-headings); letter-spacing: 0.4px"
+              >
+                TODAY'S ATTENDANCE
+              </h5>
+              <div class="fw-bold" style="color: #f66530; font-size: 1.05rem">
+                <span id="adminPunchDate">--</span>
+                <span class="mx-1">|</span>
+                <span id="adminLiveClock">-- : -- : --</span>
+              </div>
+            </div>
+            <span
+              id="adminPunchState"
+              class="badge bg-light text-secondary border px-3 py-2 rounded-pill"
+            >
+              Not Clocked In
+            </span>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-sm-6">
+              <button
+                type="button"
+                id="btnAdminClockIn"
+                onclick="handleAdminPunch('clock_in')"
+                class="btn fw-bold py-2 rounded-3 border-0 w-100"
+                style="background-color: #e2e8f0; color: #64748b"
+              >
+                CLOCKED-IN
+              </button>
+            </div>
+            <div class="col-12 col-sm-6">
+              <button
+                type="button"
+                id="btnAdminClockOut"
+                onclick="handleAdminPunch('clock_out')"
+                class="btn fw-bold py-2 rounded-3 text-white shadow-sm w-100"
+                style="background-color: #e61e2b"
+                disabled
+              >
+                CLOCK-OUT
+              </button>
+            </div>
+          </div>
+
+          <!-- Clock In -> Clock Out only : no Early/Acceptable/Late) -->
+          <div
+            class="d-flex align-items-center justify-content-between gap-2 pt-3 border-top small"
+          >
+            <div class="d-flex align-items-center gap-2">
+              <span
+                id="adminTimelineInDot"
+                class="rounded-circle d-inline-block"
+                style="width: 10px; height: 10px; background-color: #cbd5e1"
+              ></span>
+              <span class="text-muted">Clock In:</span>
+              <strong id="adminPunchInTime" class="text-dark">--:--</strong>
+            </div>
+            <div
+              class="flex-grow-1 border-top border-2 border-light mx-2"
+            ></div>
+            <div class="d-flex align-items-center gap-2">
+              <span
+                id="adminTimelineOutDot"
+                class="rounded-circle d-inline-block"
+                style="width: 10px; height: 10px; background-color: #cbd5e1"
+              ></span>
+              <span class="text-muted">Clock Out:</span>
+              <strong id="adminPunchOutTime" class="text-dark">--:--</strong>
+            </div>
+          </div>
+
+          <!-- Conditional Missed Clock-Out Notice -->
+          <div
+            id="adminMissedOutAlert"
+            class="alert alert-warning border-warning-subtle rounded-3 py-2 px-3 mt-3 mb-0 d-none d-flex flex-wrap justify-content-between align-items-center gap-2"
+          >
+            <div class="small text-dark">
+              <i
+                class="bi bi-exclamation-triangle-fill text-warning-emphasis me-1"
+              ></i>
+              <span id="adminMissedOutText"
+                >Open shift detected from an earlier day.</span
+              >
+            </div>
+            <button
+              type="button"
+              id="btnAdminFixMissedOut"
+              class="btn btn-sm btn-warning fw-bold rounded-pill px-3"
+            >
+              Fix Missed Clock-Out
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Solid Card Container -->
       <div class="log-clean-card">
         <!-- View Switcher Tabs: Daily Logs vs Monthly Summary -->
@@ -926,6 +1047,79 @@
               </div>
             </div>
           </div>
+
+          <!-- Super Admin Only: Edit Clock-In / Clock-Out GPS (Staff & Admin) -->
+          <div
+            id="superAdminEditGpsSection"
+            class="mt-3 p-3 rounded-3 border border-primary-subtle bg-light d-none"
+          >
+            <div
+              class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"
+            >
+              <strong class="text-dark small">
+                <i class="bi bi-pin-map-fill text-primary me-1"></i>
+                Edit GPS Location (Super Admin Only)
+              </strong>
+              <span class="badge bg-primary-subtle text-primary border"
+                >Override Pin</span
+              >
+            </div>
+            <input type="hidden" id="editGpsRecordId" value="" />
+            <div class="row g-2 align-items-end">
+              <div class="col-12 col-sm-3">
+                <label class="form-label small fw-bold mb-1">Punch</label>
+                <select
+                  id="editGpsLeg"
+                  class="form-select form-select-sm"
+                  onchange="syncEditGpsFields()"
+                >
+                  <option value="in">Clock-In</option>
+                  <option value="out">Clock-Out</option>
+                </select>
+              </div>
+              <div class="col-6 col-sm-3">
+                <label class="form-label small fw-bold mb-1">Latitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  id="editGpsLat"
+                  class="form-control form-control-sm"
+                  placeholder="4.539150"
+                />
+              </div>
+              <div class="col-6 col-sm-3">
+                <label class="form-label small fw-bold mb-1">Longitude</label>
+                <input
+                  type="number"
+                  step="any"
+                  id="editGpsLng"
+                  class="form-control form-control-sm"
+                  placeholder="101.055950"
+                />
+              </div>
+              <div class="col-12 col-sm-3">
+                <label class="form-label small fw-bold mb-1"
+                  >Location Label</label
+                >
+                <input
+                  type="text"
+                  id="editGpsLoc"
+                  class="form-control form-control-sm"
+                  placeholder="Main Office"
+                />
+              </div>
+            </div>
+            <div class="d-flex justify-content-end mt-2">
+              <button
+                type="button"
+                id="btnSaveEditGps"
+                onclick="submitSuperAdminGpsEdit()"
+                class="btn btn-sm btn-primary fw-bold px-3"
+              >
+                <i class="bi bi-check2-circle me-1"></i> Update GPS
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -971,12 +1165,8 @@
                   class="form-select rounded-2 shadow-none"
                   onchange="toggleAttExportStatusField()"
                 >
-                  <option value="daily" selected>
-                    Daily Attendance Logs
-                  </option>
-                  <option value="summary">
-                    Summary Report
-                  </option>
+                  <option value="daily" selected>Daily Attendance Logs</option>
+                  <option value="summary">Summary Report</option>
                 </select>
               </div>
 
@@ -1324,6 +1514,8 @@
       let activeViewMode = "daily"; // 'daily' or 'monthly'
       let drilldownStaffId = "";
       let drilldownMonth = "";
+      let currentUserRole = "";
+      let currentUserId = "";
 
       // Local YYYY-MM-DD helper (avoids UTC timezone shift in Malaysia UTC+8)
       function getLocalDateStr(dateObj = new Date()) {
@@ -1413,11 +1605,39 @@
           return;
         }
 
+        currentUserRole = user.role;
+        currentUserId = user.id || "";
+
         const adminNameEl = document.getElementById("adminDisplayName");
         if (adminNameEl) {
           const badgeLabel =
             user.role === "super_admin" ? "Super Admin" : user.id || "Admin";
           adminNameEl.innerText = `${user.name} (${badgeLabel})`;
+        }
+
+        const punchCard = document.getElementById("adminPunchCard");
+        if (user.role === "admin" && punchCard) {
+          punchCard.classList.remove("d-none");
+          document.getElementById("adminPunchDate").innerText =
+            new Date().toLocaleDateString("en-GB", {
+              weekday: "short",
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            });
+          loadAdminPunchStatus();
+
+          const updateClock = () => {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, "0");
+            const m = String(now.getMinutes()).padStart(2, "0");
+            const s = String(now.getSeconds()).padStart(2, "0");
+            const ampm = now.getHours() >= 12 ? "p.m." : "a.m.";
+            const el = document.getElementById("adminLiveClock");
+            if (el) el.innerText = `${h} : ${m} : ${s} ${ampm}`;
+          };
+          updateClock();
+          setInterval(updateClock, 1000);
         }
 
         const curMonthStr = getCurrentMonthStr();
@@ -1437,6 +1657,163 @@
           localStorage.removeItem("kca_user");
           window.location.href = "login.html";
         });
+      }
+
+      function getAttendanceAuthHeaders() {
+        const token = sessionStorage.getItem("kca_token");
+        return token ? { Authorization: `Bearer ${token}` } : {};
+      }
+
+      function loadAdminPunchStatus() {
+        if (currentUserRole !== "admin" || !currentUserId) return;
+
+        fetch(
+          `../php/attendance.php?action=get_status&staff_id=${encodeURIComponent(currentUserId)}`,
+          { headers: getAttendanceAuthHeaders(), cache: "no-store" },
+        )
+          .then((res) => res.json())
+          .then((data) => {
+            if (!data.success) return;
+
+            const punch = data.today_punch;
+            const hasIn = !!(punch && punch.clock_in_time);
+            const hasOut = !!(punch && punch.clock_out_time);
+
+            document.getElementById("adminPunchInTime").innerText = hasIn
+              ? punch.clock_in_time.substring(0, 5)
+              : "--:--";
+            document.getElementById("adminPunchOutTime").innerText = hasOut
+              ? punch.clock_out_time.substring(0, 5)
+              : "--:--";
+
+            const stateEl = document.getElementById("adminPunchState");
+            const btnIn = document.getElementById("btnAdminClockIn");
+            const btnOut = document.getElementById("btnAdminClockOut");
+            const dotIn = document.getElementById("adminTimelineInDot");
+            const dotOut = document.getElementById("adminTimelineOutDot");
+
+            dotIn.style.backgroundColor = hasIn ? "#198754" : "#cbd5e1";
+            dotOut.style.backgroundColor = hasOut ? "#e61e2b" : "#cbd5e1";
+
+            if (!hasIn) {
+              stateEl.className =
+                "badge bg-light text-secondary border px-3 py-2 rounded-pill";
+              stateEl.innerText = "Not Clocked In";
+              btnIn.disabled = false;
+              btnIn.style.backgroundColor = "#198754";
+              btnIn.style.color = "#ffffff";
+              btnIn.innerText = "CLOCK-IN";
+              btnOut.disabled = true;
+              btnOut.style.opacity = "0.55";
+            } else if (!hasOut) {
+              stateEl.className =
+                "badge bg-primary-subtle text-primary border px-3 py-2 rounded-pill";
+              stateEl.innerText = "On Duty";
+              btnIn.disabled = true;
+              btnIn.style.backgroundColor = "#e2e8f0";
+              btnIn.style.color = "#64748b";
+              btnIn.innerText = "CLOCKED-IN";
+              btnOut.disabled = false;
+              btnOut.style.opacity = "1";
+            } else {
+              stateEl.className =
+                "badge bg-success-subtle text-success border px-3 py-2 rounded-pill";
+              stateEl.innerText = "Completed";
+              btnIn.disabled = true;
+              btnIn.style.backgroundColor = "#e2e8f0";
+              btnIn.style.color = "#64748b";
+              btnIn.innerText = "CLOCKED-IN";
+              btnOut.disabled = true;
+              btnOut.style.opacity = "0.55";
+            }
+
+            const missedAlert = document.getElementById("adminMissedOutAlert");
+            const missedBtn = document.getElementById("btnAdminFixMissedOut");
+            if (data.open_prior_shift && data.open_prior_shift.id) {
+              document.getElementById("adminMissedOutText").innerText =
+                `Missed clock-out detected on ${formatDate(data.open_prior_shift.work_date)} (Clocked in ${data.open_prior_shift.clock_in_time.substring(0, 5)}).`;
+              missedBtn.onclick = () => {
+                if (currentUserRole === "super_admin") {
+                  openGpsModal(data.open_prior_shift.id);
+                } else {
+                  showCustomPopup(
+                    "warning",
+                    "Super Admin Required",
+                    "Only a Super Admin can fix or set an Admin's missed clock-out.",
+                  );
+                }
+              };
+              missedAlert.classList.remove("d-none");
+            } else {
+              missedAlert.classList.add("d-none");
+            }
+          })
+          .catch(() => {});
+      }
+
+      function handleAdminPunch(punchType) {
+        if (currentUserRole !== "admin") return;
+
+        if (!navigator.geolocation) {
+          showCustomPopup(
+            "warning",
+            "GPS Unavailable",
+            "Browser geolocation is not supported.",
+          );
+          return;
+        }
+
+        const btnIn = document.getElementById("btnAdminClockIn");
+        const btnOut = document.getElementById("btnAdminClockOut");
+        btnIn.disabled = true;
+        btnOut.disabled = true;
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const formData = new FormData();
+            formData.append("action", punchType);
+            formData.append("staff_id", currentUserId);
+            formData.append("lat", pos.coords.latitude);
+            formData.append("lng", pos.coords.longitude);
+
+            fetch("../php/attendance.php", {
+              method: "POST",
+              headers: getAttendanceAuthHeaders(),
+              body: formData,
+            })
+              .then((res) => res.json())
+              .then((data) => {
+                if (data.success) {
+                  showCustomPopup(
+                    "success",
+                    punchType === "clock_in" ? "Clocked In" : "Clocked Out",
+                    data.message,
+                  );
+                } else {
+                  showCustomPopup("warning", "Punch Blocked", data.message);
+                }
+                loadAdminPunchStatus();
+                loadAttendanceData();
+              })
+              .catch(() => {
+                showCustomPopup(
+                  "danger",
+                  "Network Error",
+                  "Could not reach server.",
+                );
+                loadAdminPunchStatus();
+              });
+          },
+          () => {
+            showCustomPopup(
+              "warning",
+              "Location Required",
+              "Please allow GPS location access to punch.",
+            );
+            loadAdminPunchStatus();
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+        );
       }
 
       // 2. Fetch live attendance & active staff list from database
@@ -1596,7 +1973,14 @@
         filtered.forEach((row) => {
           const clockedOut = hasClockOut(row);
           const missedOut = isMissedClockOut(row);
-          const punct = getPunctualityInfo(row.clock_in_time);
+          const isAdminRow = ["admin", "super_admin"].includes(row.staff_role);
+          const punct = isAdminRow
+            ? {
+                code: "admin",
+                label: "Admin",
+                badgeClass: "bg-light text-secondary border",
+              }
+            : getPunctualityInfo(row.clock_in_time);
           const clockIn = row.clock_in_time
             ? row.clock_in_time.substring(0, 5)
             : "--:--";
@@ -1660,9 +2044,13 @@
               <button type="button" onclick="openGpsModal(${row.id})" class="btn btn-more-action me-1" title="${missedOut ? "Fix Clock-Out / View GPS" : "View Details"}">
                 ${missedOut ? "Fix / More" : "More"}
               </button>
-              <button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-sm btn-outline-danger py-1 px-2 rounded-2" title="Delete Attendance Log">
-                <i class="bi bi-trash"></i>
-              </button>
+              ${
+                !isAdminRow || currentUserRole === "super_admin"
+                  ? `<button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-sm btn-outline-danger py-1 px-2 rounded-2" title="Delete Attendance Log">
+                      <i class="bi bi-trash"></i>
+                    </button>`
+                  : ""
+              }
             </td>
           `;
           desktopTbody.appendChild(tr);
@@ -1685,9 +2073,13 @@
               <button type="button" onclick="openGpsModal(${row.id})" class="btn btn-more-action flex-fill">
                 ${missedOut ? "Fix Clock-Out & GPS" : "View Details & GPS"}
               </button>
-              <button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-outline-danger btn-sm px-3 rounded-2" title="Delete Attendance Log">
-                <i class="bi bi-trash"></i>
-              </button>
+              ${
+                !isAdminRow || currentUserRole === "super_admin"
+                  ? `<button type="button" onclick="openDeleteAttendanceModal(${row.id})" class="btn btn-sm btn-outline-danger py-1 px-2 rounded-2" title="Delete Attendance Log">
+                      <i class="bi bi-trash"></i>
+                    </button>`
+                  : ""
+              }
             </div>
           `;
           mobileContainer.appendChild(card);
@@ -2028,9 +2420,11 @@
         const inTime = row.clock_in_time
           ? row.clock_in_time.substring(0, 5)
           : "--:--";
+        const isAdminRow = ["admin", "super_admin"].includes(row.staff_role);
         const punct = getPunctualityInfo(row.clock_in_time);
-        document.getElementById("detailInTime").innerHTML =
-          `${inTime} <span class="badge ${punct.badgeClass} ms-1" style="font-size: 0.7rem;">${punct.label}</span>`;
+        document.getElementById("detailInTime").innerHTML = isAdminRow
+          ? `${inTime} <span class="badge bg-light text-secondary border ms-1" style="font-size: 0.7rem;">Admin Shift</span>`
+          : `${inTime} <span class="badge ${punct.badgeClass} ms-1" style="font-size: 0.7rem;">${punct.label}</span>`;
         document.getElementById("detailInLocation").innerText =
           row.clock_in_location || "--";
 
@@ -2074,7 +2468,9 @@
         }
 
         const fixSection = document.getElementById("fixClockOutSection");
-        if (!clockedOut) {
+        const canFixThisRow = !isAdminRow || currentUserRole === "super_admin";
+
+        if (!clockedOut && canFixThisRow) {
           document.getElementById("fixClockOutRecordId").value = row.id;
           document.getElementById("fixClockOutTimeInput").value = "17:00";
           document.getElementById("fixClockOutLocInput").value =
@@ -2082,6 +2478,20 @@
           fixSection.classList.remove("d-none");
         } else {
           fixSection.classList.add("d-none");
+        }
+
+        const editGpsSection = document.getElementById(
+          "superAdminEditGpsSection",
+        );
+        if (editGpsSection) {
+          if (currentUserRole === "super_admin") {
+            document.getElementById("editGpsRecordId").value = row.id;
+            document.getElementById("editGpsLeg").value = "in";
+            syncEditGpsFields();
+            editGpsSection.classList.remove("d-none");
+          } else {
+            editGpsSection.classList.add("d-none");
+          }
         }
 
         const fullModalEl = document.getElementById("fullAttendanceModal");
@@ -2130,6 +2540,7 @@
 
         fetch("../php/attendance.php", {
           method: "POST",
+          headers: getAttendanceAuthHeaders(),
           body: formData,
         })
           .then((res) => res.json())
@@ -2160,6 +2571,102 @@
               "danger",
               "Network Error",
               "Could not reach the server.",
+            );
+          });
+      }
+
+      function syncEditGpsFields() {
+        const recordId = Number(
+          document.getElementById("editGpsRecordId").value || 0,
+        );
+        const leg = document.getElementById("editGpsLeg").value;
+        const row = attendanceRecords.find((r) => Number(r.id) === recordId);
+        if (!row) return;
+
+        if (leg === "out") {
+          document.getElementById("editGpsLat").value = row.clock_out_lat ?? "";
+          document.getElementById("editGpsLng").value = row.clock_out_lng ?? "";
+          document.getElementById("editGpsLoc").value =
+            row.clock_out_location || row.clock_in_location || "Main Office";
+        } else {
+          document.getElementById("editGpsLat").value = row.clock_in_lat ?? "";
+          document.getElementById("editGpsLng").value = row.clock_in_lng ?? "";
+          document.getElementById("editGpsLoc").value =
+            row.clock_in_location || "Main Office";
+        }
+      }
+
+      function submitSuperAdminGpsEdit() {
+        if (currentUserRole !== "super_admin") {
+          showCustomPopup(
+            "warning",
+            "Restricted",
+            "Only a Super Admin can edit GPS coordinates.",
+          );
+          return;
+        }
+
+        const recordId = document.getElementById("editGpsRecordId").value;
+        const leg = document.getElementById("editGpsLeg").value;
+        const lat = document.getElementById("editGpsLat").value.trim();
+        const lng = document.getElementById("editGpsLng").value.trim();
+        const loc = document.getElementById("editGpsLoc").value.trim();
+        const btn = document.getElementById("btnSaveEditGps");
+
+        if (!recordId || lat === "" || lng === "") {
+          showCustomPopup(
+            "warning",
+            "Missing GPS",
+            "Please enter both latitude and longitude.",
+          );
+          return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm"></span>`;
+
+        const formData = new FormData();
+        formData.append("action", "admin_update_gps");
+        formData.append("staff_id", currentUserId);
+        formData.append("record_id", recordId);
+        formData.append("leg", leg);
+        formData.append("lat", lat);
+        formData.append("lng", lng);
+        formData.append("location", loc);
+
+        fetch("../php/attendance.php", {
+          method: "POST",
+          headers: getAttendanceAuthHeaders(),
+          body: formData,
+        })
+          .then((res) => res.json())
+          .then((data) => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Update GPS`;
+
+            const detailModal = bootstrap.Modal.getInstance(
+              document.getElementById("statusDetailModal"),
+            );
+            if (detailModal) detailModal.hide();
+
+            if (data.success) {
+              showCustomPopup("success", "GPS Updated", data.message);
+              loadAttendanceData();
+            } else {
+              showCustomPopup(
+                "danger",
+                "Update Failed",
+                data.message || "Could not update GPS.",
+              );
+            }
+          })
+          .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="bi bi-check2-circle me-1"></i> Update GPS`;
+            showCustomPopup(
+              "danger",
+              "Network Error",
+              "Could not reach server.",
             );
           });
       }
@@ -2936,6 +3443,7 @@
 
           fetch("../php/attendance.php", {
             method: "POST",
+            headers: getAttendanceAuthHeaders(),
             body: formData,
           })
             .then((res) => res.json())
